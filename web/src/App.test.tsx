@@ -772,4 +772,72 @@ describe('CoverCraft Studio App', () => {
       expect(lastBody.background?.color).toBe('#EEEEEE');
     });
   });
+
+  it('persists slot-uploaded and pool images across template switches and prefills new template slots', async () => {
+    let uploadCount = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/assets' && init?.method === 'POST') {
+        uploadCount++;
+        return new Response(
+          JSON.stringify({
+            id: `slot-shot-${uploadCount}`,
+            assetUri: `asset://slot-shot-${uploadCount}`,
+            url: `/api/assets/slot-shot-${uploadCount}`,
+            mimeType: 'image/png',
+            width: 800,
+            height: 1600,
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return defaultFetch(input, init);
+    });
+
+    render(<App />);
+
+    // Select 2-slot template Desktop 008.
+    fireEvent.click(await screen.findByRole('button', { name: /Desktop 008/i }));
+
+    // Upload an image directly to slot_1 and another directly to slot_2 via slot file inputs.
+    const slotInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter((el) => {
+      const label = el.closest('label');
+      return label && (label.textContent?.includes('Upload') || label.textContent?.includes('Replace'));
+    }) as HTMLInputElement[];
+    expect(slotInputs.length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.change(slotInputs[0], {
+      target: { files: [new File(['a'], 'first.png', { type: 'image/png' })] },
+    });
+    fireEvent.change(slotInputs[1], {
+      target: { files: [new File(['b'], 'second.png', { type: 'image/png' })] },
+    });
+
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      // Desktop 008 sorts resolvedSlots by zIndex ascending (slot_2 at idx 0, hero slot_1 at idx 1).
+      expect(lastBody.slots?.slot_2?.source).toBe('asset://slot-shot-1');
+      expect(lastBody.slots?.slot_1?.source).toBe('asset://slot-shot-2');
+      expect(lastBody.images).toEqual(['asset://slot-shot-1', 'asset://slot-shot-2']);
+    });
+
+    // Switch to Mobile Showcase 001 (3 slots) — uploaded images must persist & prefill the new template (hero first).
+    fireEvent.click(screen.getByRole('button', { name: /Mobile Showcase 001/i }));
+
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.templateId).toBe('mobile_001');
+      expect(lastBody.images).toEqual(['asset://slot-shot-2', 'asset://slot-shot-1']);
+      expect(lastBody.slots).toEqual({});
+    });
+
+    // Verify new template's slot inputs show auto-filled persistent images in placeholders.
+    const slotInputPlaceholders = Array.from(
+      document.querySelectorAll('input[placeholder^="Auto: "]'),
+    ).map((el) => (el as HTMLInputElement).placeholder);
+    expect(slotInputPlaceholders).toContain('Auto: asset://slot-shot-1');
+    expect(slotInputPlaceholders).toContain('Auto: asset://slot-shot-2');
+  });
 });

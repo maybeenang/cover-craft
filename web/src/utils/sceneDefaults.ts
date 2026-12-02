@@ -214,6 +214,48 @@ export function normalizeSceneForApi(scene: SceneConfig): SceneConfig {
   return scene;
 }
 
+/**
+ * Collects all active image sources from a scene (explicit slot sources ordered by
+ * hero priority followed by the media pool), deduplicated in deterministic order so
+ * switching templates or resetting parameters preserves uploaded screenshots.
+ */
+export function collectPersistentImages(
+  template: TemplateSummary | null | undefined,
+  scene: SceneConfig,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (src?: string) => {
+    const trimmed = src?.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    out.push(trimmed);
+  };
+
+  const slots = template?.slots || [];
+  const priorityIndices = slots
+    .map((_, idx) => idx)
+    .sort((a, b) => {
+      const ha = slots[a].hero;
+      const hb = slots[b].hero;
+      if ((ha > 0) !== (hb > 0)) return ha > 0 ? -1 : 1;
+      if (ha !== hb) return ha - hb;
+      return a - b;
+    });
+
+  for (const idx of priorityIndices) {
+    const slotId = slots[idx].id;
+    add(scene.slots?.[slotId]?.source);
+  }
+  for (const ov of Object.values(scene.slots || {})) {
+    add(ov?.source);
+  }
+  for (const img of scene.images || []) {
+    add(img);
+  }
+  return out;
+}
+
 function clampInt(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, Math.round(v)));

@@ -22,7 +22,7 @@ import type {
   SceneConfig,
   TemplateSummary,
 } from './types/scene';
-import { createDefaultScene } from './utils/sceneDefaults';
+import { collectPersistentImages, createDefaultScene } from './utils/sceneDefaults';
 
 export default function App() {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
@@ -162,9 +162,27 @@ export default function App() {
 
   const assignUploadedAsset = useCallback((asset: AssetInfo, targetSlotId?: string) => {
     setScene((prev) => {
+      const prevImages = prev.images || [];
       if (targetSlotId) {
+        const oldSource = prev.slots?.[targetSlotId]?.source;
+        const usedElsewhere =
+          Boolean(oldSource) &&
+          Object.entries(prev.slots || {}).some(
+            ([id, ov]) => id !== targetSlotId && ov?.source === oldSource,
+          );
+
+        let nextImages = prevImages;
+        if (!prevImages.includes(asset.assetUri)) {
+          if (oldSource && !usedElsewhere && prevImages.includes(oldSource)) {
+            nextImages = prevImages.map((img) => (img === oldSource ? asset.assetUri : img));
+          } else {
+            nextImages = [...prevImages, asset.assetUri];
+          }
+        }
+
         return {
           ...prev,
+          images: nextImages,
           slots: {
             ...(prev.slots || {}),
             [targetSlotId]: {
@@ -176,7 +194,7 @@ export default function App() {
       }
       return {
         ...prev,
-        images: [...(prev.images || []), asset.assetUri],
+        images: prevImages.includes(asset.assetUri) ? prevImages : [...prevImages, asset.assetUri],
       };
     });
   }, []);
@@ -227,11 +245,16 @@ export default function App() {
   const handleSelectTemplate = (tmpl: TemplateSummary) => {
     const firstSlot = tmpl.slots.find((s) => s.hero === 1)?.id ?? tmpl.slots[0]?.id ?? null;
     setSelectedSlotId(firstSlot);
-    setScene((prev) => ({
-      ...prev,
-      templateId: tmpl.id,
-      slots: {},
-    }));
+    setScene((prev) => {
+      const prevTmpl = templates.find((t) => t.id === prev.templateId);
+      const persistentImages = collectPersistentImages(prevTmpl, prev);
+      return {
+        ...prev,
+        templateId: tmpl.id,
+        images: persistentImages,
+        slots: {},
+      };
+    });
   };
 
   const handleSlotOffsetChange = useCallback((slotId: string, offsetX: number, offsetY: number) => {
@@ -384,10 +407,13 @@ export default function App() {
   };
 
   const handleResetAll = () => {
-    setScene((prev) => ({
-      ...createDefaultScene(prev.templateId),
-      images: prev.images,
-    }));
+    setScene((prev) => {
+      const prevTmpl = templates.find((t) => t.id === prev.templateId);
+      return {
+        ...createDefaultScene(prev.templateId),
+        images: collectPersistentImages(prevTmpl, prev),
+      };
+    });
     setPaletteResult(null);
     setPaletteError(null);
     setExportStatus(null);
