@@ -1,0 +1,118 @@
+{
+  "id": "desktop_031",
+  "name": "Desktop 031",
+  "category": "desktop",
+  "tags": [
+    "masonry",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 820.9,
+      "y": -290.5,
+      "width": 718.3,
+      "height": 405.8,
+      "rotation": 0.0,
+      "radius": 56.1,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 59.2,
+      "y": -48.6,
+      "width": 719.7,
+      "height": 405.8,
+      "rotation": 0.0,
+      "radius": 56.9,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 820.9,
+      "y": 155.2,
+      "width": 718.3,
+      "height": 405.8,
+      "rotation": 0.0,
+      "radius": 56.1,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_4",
+      "x": 59.2,
+      "y": 397.1,
+      "width": 719.7,
+      "height": 405.8,
+      "rotation": 0.0,
+      "radius": 57.8,
+      "opacity": 1.0,
+      "zIndex": 4,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_5",
+      "x": 820.9,
+      "y": 601.0,
+      "width": 718.3,
+      "height": 404.2,
+      "rotation": 0.0,
+      "radius": 55.4,
+      "opacity": 1.0,
+      "zIndex": 5,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_6",
+      "x": 59.2,
+      "y": 842.9,
+      "width": 719.7,
+      "height": 405.8,
+      "rotation": 0.0,
+      "radius": 56.7,
+      "opacity": 1.0,
+      "zIndex": 6,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_7",
+      "x": 820.9,
+      "y": 1045.1,
+      "width": 718.3,
+      "height": 405.8,
+      "rotation": 0.0,
+      "radius": 56.1,
+      "opacity": 1.0,
+      "zIndex": 7,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

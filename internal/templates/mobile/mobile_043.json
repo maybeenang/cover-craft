@@ -1,0 +1,246 @@
+{
+  "id": "mobile_043",
+  "name": "Mobile 043",
+  "category": "mobile",
+  "tags": [
+    "masonry",
+    "tilted",
+    "shadow",
+    "layered",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 843.2,
+      "y": -698.7,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.5,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": -369.6,
+      "y": -478.6,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 35.4,
+      "opacity": 1.0,
+      "zIndex": 11,
+      "hero": 0,
+      "shadow": {
+        "preset": "sm",
+        "blur": 24.0,
+        "offsetX": 0.0,
+        "offsetY": 24,
+        "opacity": 0.029,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 135.2,
+      "y": -378.2,
+      "width": 340.6,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 36.7,
+      "opacity": 1.0,
+      "zIndex": 12,
+      "hero": 0,
+      "shadow": {
+        "preset": "sm",
+        "blur": 24.0,
+        "offsetX": 0.0,
+        "offsetY": 26,
+        "opacity": 0.029,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_4",
+      "x": 1489.9,
+      "y": -354.5,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.5,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_5",
+      "x": 627.9,
+      "y": -298.7,
+      "width": 339.8,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.7,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_6",
+      "x": 1234.9,
+      "y": -19.6,
+      "width": 341.7,
+      "height": 738.1,
+      "rotation": -30.08,
+      "radius": 37.5,
+      "opacity": 1.0,
+      "zIndex": 5,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_7",
+      "x": 22.2,
+      "y": 201.7,
+      "width": 340.1,
+      "height": 737.6,
+      "rotation": -30.01,
+      "radius": 38.3,
+      "opacity": 1.0,
+      "zIndex": 13,
+      "hero": 0,
+      "shadow": {
+        "preset": "sm",
+        "blur": 24.0,
+        "offsetX": 0.0,
+        "offsetY": 26,
+        "opacity": 0.025,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_8",
+      "x": 526.7,
+      "y": 301.9,
+      "width": 341.1,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 38.5,
+      "opacity": 1.0,
+      "zIndex": 14,
+      "hero": 1,
+      "shadow": {
+        "preset": "lg",
+        "blur": 64.0,
+        "offsetX": 0.0,
+        "offsetY": 24.0,
+        "opacity": 0.113,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_9",
+      "x": 1019.6,
+      "y": 381.1,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.2,
+      "opacity": 1.0,
+      "zIndex": 10,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_10",
+      "x": -152.9,
+      "y": 675.6,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.5,
+      "opacity": 1.0,
+      "zIndex": 6,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_11",
+      "x": 1627.2,
+      "y": 659.3,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.5,
+      "opacity": 1.0,
+      "zIndex": 4,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_12",
+      "x": 380.7,
+      "y": 901.0,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.3,
+      "opacity": 1.0,
+      "zIndex": 9,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_13",
+      "x": 918.3,
+      "y": 982.0,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 37.5,
+      "opacity": 1.0,
+      "zIndex": 7,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_14",
+      "x": 1411.8,
+      "y": 1060.9,
+      "width": 341.4,
+      "height": 738.3,
+      "rotation": -30.01,
+      "radius": 38.4,
+      "opacity": 1.0,
+      "zIndex": 8,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "desktop_025",
+  "name": "Desktop 025",
+  "category": "desktop",
+  "tags": [
+    "grid",
+    "shadow",
+    "layered"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 59.2,
+      "y": 171.0,
+      "width": 709.8,
+      "height": 398.0,
+      "rotation": 0.0,
+      "radius": 51.6,
+      "opacity": 1.0,
+      "zIndex": 4,
+      "hero": 1,
+      "shadow": {
+        "preset": "lg",
+        "blur": 64.0,
+        "offsetX": 0.0,
+        "offsetY": 24.0,
+        "opacity": 0.155,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 829.2,
+      "y": 171.3,
+      "width": 710.0,
+      "height": 397.9,
+      "rotation": 0.0,
+      "radius": 51.8,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 59.2,
+      "y": 629.1,
+      "width": 709.9,
+      "height": 398.1,
+      "rotation": 0.0,
+      "radius": 51.8,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_4",
+      "x": 829.2,
+      "y": 629.1,
+      "width": 710.0,
+      "height": 398.1,
+      "rotation": 0.0,
+      "radius": 51.0,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

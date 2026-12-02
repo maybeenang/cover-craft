@@ -1,0 +1,59 @@
+{
+  "id": "mobile_025",
+  "name": "Mobile 025",
+  "category": "mobile",
+  "tags": [
+    "trio",
+    "tilted",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 684.9,
+      "y": -461.4,
+      "width": 507.2,
+      "height": 1098.8,
+      "rotation": -14.98,
+      "radius": 55.7,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 269.4,
+      "y": 259.3,
+      "width": 507.9,
+      "height": 1100.6,
+      "rotation": -15.03,
+      "radius": 55.3,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 989.6,
+      "y": 676.9,
+      "width": 506.8,
+      "height": 1098.1,
+      "rotation": -14.98,
+      "radius": 54.3,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

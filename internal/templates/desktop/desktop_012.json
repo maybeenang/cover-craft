@@ -1,0 +1,70 @@
+{
+  "id": "desktop_012",
+  "name": "Desktop 012",
+  "category": "desktop",
+  "tags": [
+    "trio",
+    "tilted",
+    "shadow",
+    "layered"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 282.7,
+      "y": 165.4,
+      "width": 1033.0,
+      "height": 581.9,
+      "rotation": -5.0,
+      "radius": 72.8,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 1,
+      "shadow": {
+        "preset": "sm",
+        "blur": 24.0,
+        "offsetX": 0.0,
+        "offsetY": 8.0,
+        "opacity": 0.05,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 232.8,
+      "y": 360.9,
+      "width": 1004.4,
+      "height": 565.8,
+      "rotation": 4.98,
+      "radius": 72.8,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "sm",
+        "blur": 24.0,
+        "offsetX": 0.0,
+        "offsetY": 8.0,
+        "opacity": 0.05,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 490.6,
+      "y": 804.3,
+      "width": 815.0,
+      "height": 237.7,
+      "rotation": -5.01,
+      "radius": 72.8,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

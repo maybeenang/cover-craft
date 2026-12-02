@@ -1,0 +1,66 @@
+{
+  "id": "mobile_026",
+  "name": "Mobile 026",
+  "category": "mobile",
+  "tags": [
+    "trio",
+    "tilted",
+    "shadow",
+    "layered",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 684.5,
+      "y": -462.1,
+      "width": 507.3,
+      "height": 1099.2,
+      "rotation": -15.05,
+      "radius": 54.9,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 269.3,
+      "y": 259.1,
+      "width": 507.9,
+      "height": 1100.5,
+      "rotation": -15.03,
+      "radius": 55.3,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 1,
+      "shadow": {
+        "preset": "lg",
+        "blur": 64.0,
+        "offsetX": 0.0,
+        "offsetY": 24.0,
+        "opacity": 0.155,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 989.5,
+      "y": 676.9,
+      "width": 507.5,
+      "height": 1099.7,
+      "rotation": -15.03,
+      "radius": 54.9,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

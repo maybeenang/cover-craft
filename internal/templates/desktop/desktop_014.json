@@ -1,0 +1,43 @@
+{
+  "id": "desktop_014",
+  "name": "Desktop 014",
+  "category": "desktop",
+  "tags": [
+    "duo",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 61.0,
+      "y": 61.0,
+      "width": 1476.0,
+      "height": 828.0,
+      "rotation": 0.0,
+      "radius": 73.0,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 61.0,
+      "y": 953.0,
+      "width": 1476.0,
+      "height": 828.0,
+      "rotation": 0.0,
+      "radius": 73.0,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

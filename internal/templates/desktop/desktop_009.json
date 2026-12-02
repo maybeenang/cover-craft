@@ -1,0 +1,51 @@
+{
+  "id": "desktop_009",
+  "name": "Desktop 009",
+  "category": "desktop",
+  "tags": [
+    "duo",
+    "tilted",
+    "shadow",
+    "layered",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": -235.5,
+      "y": -48.3,
+      "width": 1352.8,
+      "height": 760.9,
+      "rotation": -30.03,
+      "radius": 24.0,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 1,
+      "shadow": {
+        "preset": "xl",
+        "blur": 84.0,
+        "offsetX": 0.0,
+        "offsetY": 54,
+        "opacity": 0.16,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 481.9,
+      "y": 485.9,
+      "width": 1351.2,
+      "height": 760.0,
+      "rotation": -29.98,
+      "radius": 24.0,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

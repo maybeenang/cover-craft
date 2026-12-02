@@ -1,0 +1,57 @@
+{
+  "id": "mobile_017",
+  "name": "Mobile 017",
+  "category": "mobile",
+  "tags": [
+    "trio"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 151.0,
+      "y": 107.0,
+      "width": 398.0,
+      "height": 863.9,
+      "rotation": 0.0,
+      "radius": 42.2,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 601.0,
+      "y": 167.0,
+      "width": 398.0,
+      "height": 863.9,
+      "rotation": 0.0,
+      "radius": 46.0,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 1049.0,
+      "y": 229.0,
+      "width": 399.9,
+      "height": 862.0,
+      "rotation": 0.0,
+      "radius": 42.2,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

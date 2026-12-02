@@ -1,0 +1,28 @@
+{
+  "id": "mobile_003",
+  "name": "Mobile 003",
+  "category": "mobile",
+  "tags": [
+    "single",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 477.0,
+      "y": 147.0,
+      "width": 644.0,
+      "height": 1395.3,
+      "rotation": 0.0,
+      "radius": 68.9,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

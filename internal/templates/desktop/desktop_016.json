@@ -1,0 +1,58 @@
+{
+  "id": "desktop_016",
+  "name": "Desktop 016",
+  "category": "desktop",
+  "tags": [
+    "trio",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 59.0,
+      "y": -148.8,
+      "width": 1480.0,
+      "height": 827.8,
+      "rotation": 0.0,
+      "radius": 73.5,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 59.0,
+      "y": 743.0,
+      "width": 708.0,
+      "height": 396.0,
+      "rotation": 0.0,
+      "radius": 48.6,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 831.0,
+      "y": 743.0,
+      "width": 708.0,
+      "height": 396.0,
+      "rotation": 0.0,
+      "radius": 48.6,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

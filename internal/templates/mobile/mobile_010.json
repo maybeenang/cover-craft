@@ -1,0 +1,49 @@
+{
+  "id": "mobile_010",
+  "name": "Mobile 010",
+  "category": "mobile",
+  "tags": [
+    "duo",
+    "shadow",
+    "layered"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 330.9,
+      "y": 87.0,
+      "width": 440.1,
+      "height": 956.1,
+      "rotation": 0.0,
+      "radius": 48.2,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 1,
+      "shadow": {
+        "preset": "lg",
+        "blur": 64.0,
+        "offsetX": 0.0,
+        "offsetY": 24.0,
+        "opacity": 0.147,
+        "color": "#000000"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 827.1,
+      "y": 155.2,
+      "width": 441.9,
+      "height": 955.8,
+      "rotation": 0.0,
+      "radius": 49.5,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

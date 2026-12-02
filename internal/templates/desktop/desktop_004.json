@@ -1,0 +1,28 @@
+{
+  "id": "desktop_004",
+  "name": "Desktop 004",
+  "category": "desktop",
+  "tags": [
+    "single",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": -100.0,
+      "y": 93.0,
+      "width": 1799.1,
+      "height": 1012.0,
+      "rotation": 0.0,
+      "radius": 24.0,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

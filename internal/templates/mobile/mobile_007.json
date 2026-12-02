@@ -1,0 +1,44 @@
+{
+  "id": "mobile_007",
+  "name": "Mobile 007",
+  "category": "mobile",
+  "tags": [
+    "duo",
+    "tilted",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": -59.1,
+      "y": -169.8,
+      "width": 659.1,
+      "height": 1428.1,
+      "rotation": -30.0,
+      "radius": 70.3,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 999.2,
+      "y": 193.0,
+      "width": 659.6,
+      "height": 1429.2,
+      "rotation": -30.0,
+      "radius": 71.9,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}

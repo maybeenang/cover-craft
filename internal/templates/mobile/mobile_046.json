@@ -1,0 +1,208 @@
+{
+  "id": "mobile_046",
+  "name": "Mobile 046",
+  "category": "mobile",
+  "tags": [
+    "masonry",
+    "bleed"
+  ],
+  "width": 1600,
+  "height": 1200,
+  "slots": [
+    {
+      "id": "slot_1",
+      "x": 1341.0,
+      "y": -572.9,
+      "width": 306.0,
+      "height": 661.9,
+      "rotation": 0.0,
+      "radius": 33.9,
+      "opacity": 1.0,
+      "zIndex": 1,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": 301.0,
+      "y": -419.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 32.6,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_3",
+      "x": 995.0,
+      "y": -351.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 32.6,
+      "opacity": 1.0,
+      "zIndex": 3,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_4",
+      "x": 647.0,
+      "y": -137.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 32.6,
+      "opacity": 1.0,
+      "zIndex": 4,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_5",
+      "x": -47.0,
+      "y": -21.0,
+      "width": 306.0,
+      "height": 661.9,
+      "rotation": 0.0,
+      "radius": 32.6,
+      "opacity": 1.0,
+      "zIndex": 5,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_6",
+      "x": 1341.0,
+      "y": 131.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 32.7,
+      "opacity": 1.0,
+      "zIndex": 6,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_7",
+      "x": 301.0,
+      "y": 283.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 32.6,
+      "opacity": 1.0,
+      "zIndex": 7,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_8",
+      "x": 995.0,
+      "y": 351.0,
+      "width": 306.0,
+      "height": 661.9,
+      "rotation": 0.0,
+      "radius": 33.9,
+      "opacity": 1.0,
+      "zIndex": 8,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_9",
+      "x": 647.0,
+      "y": 565.0,
+      "width": 306.0,
+      "height": 661.9,
+      "rotation": 0.0,
+      "radius": 32.7,
+      "opacity": 1.0,
+      "zIndex": 9,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_10",
+      "x": -47.0,
+      "y": 681.0,
+      "width": 306.0,
+      "height": 661.9,
+      "rotation": 0.0,
+      "radius": 32.5,
+      "opacity": 1.0,
+      "zIndex": 10,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_11",
+      "x": 1341.0,
+      "y": 833.0,
+      "width": 306.0,
+      "height": 661.9,
+      "rotation": 0.0,
+      "radius": 32.7,
+      "opacity": 1.0,
+      "zIndex": 11,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_12",
+      "x": 301.0,
+      "y": 985.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 32.6,
+      "opacity": 1.0,
+      "zIndex": 12,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_13",
+      "x": 995.0,
+      "y": 1053.0,
+      "width": 306.0,
+      "height": 660.0,
+      "rotation": 0.0,
+      "radius": 33.9,
+      "opacity": 1.0,
+      "zIndex": 13,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    }
+  ]
+}
