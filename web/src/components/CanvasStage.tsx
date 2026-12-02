@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, RotateCcw, Upload } from 'lucide-react';
 import type { SceneConfig, TemplateSummary } from '../types/scene';
 import { resolveCanvasDimensions, resolveSceneSlots } from '../utils/sceneDefaults';
+
+const STAGE_PADDING = 48; // Matches p-6 (24px per side) on the inner stage wrapper.
 
 export interface CanvasStageProps {
   template: TemplateSummary | null;
@@ -32,9 +34,56 @@ export function CanvasStage({
   const [dragOverStage, setDragOverStage] = useState(false);
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
   const [svgSrc, setSvgSrc] = useState<string>('');
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
 
   const canvasDims = useMemo(() => resolveCanvasDimensions(scene), [scene]);
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 && h > 0) {
+        setViewportSize((prev) =>
+          prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
+        );
+      }
+    };
+
+    measure();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (entry && entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          const w = Math.round(entry.contentRect.width);
+          const h = Math.round(entry.contentRect.height);
+          setViewportSize((prev) =>
+            prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
+          );
+          return;
+        }
+        measure();
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [zoom]);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const resolvedSlots = useMemo(() => {
     if (!template) return [];
@@ -105,13 +154,22 @@ export function CanvasStage({
       onSlotOffsetChange(slotId, nextX, nextY);
     };
 
-    const onUp = () => {
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = null;
+
+    const onCleanup = () => {
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointerup', onCleanup);
+      window.removeEventListener('pointercancel', onCleanup);
+      if (dragCleanupRef.current === onCleanup) {
+        dragCleanupRef.current = null;
+      }
     };
 
+    dragCleanupRef.current = onCleanup;
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', onCleanup);
+    window.addEventListener('pointercancel', onCleanup);
   };
 
   const extractImageFiles = (dt: DataTransfer | null): File[] => {
@@ -138,7 +196,9 @@ export function CanvasStage({
     setDragOverSlotId(null);
     const files = extractImageFiles(e.dataTransfer);
     if (files.length > 0) {
-      void onUploadImageFiles(files);
+      void Promise.resolve(onUploadImageFiles(files)).catch(() => {
+        // Upload errors are surfaced by the parent state handler.
+      });
     }
   };
 
@@ -147,17 +207,29 @@ export function CanvasStage({
 
   const stageSizeStyle = useMemo(() => {
     if (zoom === 'fit') {
+      const rawW = viewportSize
+        ? viewportSize.width
+        : typeof window !== 'undefined'
+          ? Math.max(320, window.innerWidth - 640)
+          : 960;
+      const rawH = viewportSize
+        ? viewportSize.height
+        : typeof window !== 'undefined'
+          ? Math.max(240, window.innerHeight - 112)
+          : 720;
+      const availW = Math.max(1, rawW - STAGE_PADDING);
+      const availH = Math.max(1, rawH - STAGE_PADDING);
+      const scale = Math.min(availW / canvasDims.width, availH / canvasDims.height, 1);
       return {
-        aspectRatio: `${canvasDims.width} / ${canvasDims.height}`,
-        width: 'min(100%, 960px)',
-        maxHeight: 'calc(100vh - 156px)',
+        width: `${Math.max(1, Math.floor(canvasDims.width * scale))}px`,
+        height: `${Math.max(1, Math.floor(canvasDims.height * scale))}px`,
       };
     }
     return {
       width: `${Math.round(canvasDims.width * zoom)}px`,
       height: `${Math.round(canvasDims.height * zoom)}px`,
     };
-  }, [zoom, canvasDims]);
+  }, [zoom, canvasDims, viewportSize]);
 
   return (
     <main
@@ -167,31 +239,29 @@ export function CanvasStage({
       onDrop={handleStageDrop}
       className="flex-1 min-w-0 h-full relative studio-mat flex flex-col overflow-hidden"
     >
-      <div
-        className={`flex-1 overflow-auto flex items-center justify-center p-6 ${
-          zoom === 'fit' ? '' : 'items-start'
-        }`}
-      >
-        <div
-          ref={stageRef}
-          style={stageSizeStyle}
-          className={`relative mx-auto rounded-[10px] overflow-hidden bg-white shadow-[0_0_0_1px_rgb(33_32_28/0.09),0_12px_28px_-8px_rgb(33_32_28/0.18)] transition-shadow ${
-            dragOverStage && !dragOverSlotId ? 'ring-2 ring-indigo-500 ring-offset-2' : ''
-          }`}
-        >
-          {svgSrc ? (
-            <img
-              src={svgSrc}
-              alt="Cover preview"
-              draggable={false}
-              className="w-full h-full object-contain block select-none pointer-events-none"
-            />
-          ) : (
-            <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-2 text-[var(--ink-10)]">
-              <Upload className="w-5 h-5" strokeWidth={1.5} />
-              <span className="text-[12.5px]">Rendering live preview…</span>
-            </div>
-          )}
+      <div ref={viewportRef} className="flex-1 overflow-auto flex">
+        <div className="m-auto p-6 shrink-0">
+          <div
+            ref={stageRef}
+            data-testid="canvas-stage-frame"
+            style={stageSizeStyle}
+            className={`relative rounded-[10px] overflow-hidden bg-white shadow-[0_0_0_1px_rgb(33_32_28/0.09),0_12px_28px_-8px_rgb(33_32_28/0.18)] transition-shadow ${
+              dragOverStage && !dragOverSlotId ? 'ring-2 ring-indigo-500 ring-offset-2' : ''
+            }`}
+          >
+            {svgSrc ? (
+              <img
+                src={svgSrc}
+                alt="Cover preview"
+                draggable={false}
+                className="w-full h-full object-contain block select-none pointer-events-none"
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[var(--ink-10)]">
+                <Upload className="w-5 h-5" strokeWidth={1.5} />
+                <span className="text-[12.5px]">Rendering live preview…</span>
+              </div>
+            )}
 
           {/* Interactive transparent slot hitboxes */}
           <div className="absolute inset-0">
@@ -236,7 +306,9 @@ export function CanvasStage({
                     setDragOverSlotId(null);
                     const files = extractImageFiles(e.dataTransfer);
                     if (files.length > 0) {
-                      void onUploadImageFiles(files, slot.id);
+                      void Promise.resolve(onUploadImageFiles(files, slot.id)).catch(() => {
+                        // Upload errors are surfaced by the parent state handler.
+                      });
                     }
                   }}
                   style={{
@@ -273,6 +345,7 @@ export function CanvasStage({
               {previewError}
             </div>
           )}
+          </div>
         </div>
       </div>
 

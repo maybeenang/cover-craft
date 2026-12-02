@@ -21,7 +21,7 @@ function TemplateThumbnail({
   selected: boolean;
 }) {
   const orderedSlots = useMemo(() => {
-    return [...template.slots].sort((a, b) => a.zIndex - b.zIndex);
+    return [...(template.slots || [])].sort((a, b) => a.zIndex - b.zIndex);
   }, [template.slots]);
 
   return (
@@ -86,8 +86,9 @@ export function SidebarTemplates({
     let desktop = 0;
     let mobile = 0;
     for (const t of templates) {
-      if (t.category.toLowerCase() === 'desktop') desktop++;
-      else if (t.category.toLowerCase() === 'mobile') mobile++;
+      const cat = (t.category || '').toLowerCase();
+      if (cat === 'desktop') desktop++;
+      else if (cat === 'mobile') mobile++;
     }
     return { all: templates.length, desktop, mobile };
   }, [templates]);
@@ -95,7 +96,8 @@ export function SidebarTemplates({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return templates.filter((t) => {
-      if (category !== 'all' && t.category.toLowerCase() !== category) return false;
+      const cat = (t.category || '').toLowerCase();
+      if (category !== 'all' && cat !== category) return false;
 
       if (slotFilter === '1' && t.slotCount !== 1) return false;
       if (slotFilter === '2' && t.slotCount !== 2) return false;
@@ -104,10 +106,10 @@ export function SidebarTemplates({
 
       if (q) {
         const matchesText =
-          t.id.toLowerCase().includes(q) ||
-          t.name.toLowerCase().includes(q) ||
-          t.category.toLowerCase().includes(q) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(q));
+          (t.id || '').toLowerCase().includes(q) ||
+          (t.name || '').toLowerCase().includes(q) ||
+          cat.includes(q) ||
+          (t.tags || []).some((tag) => tag.toLowerCase().includes(q));
         if (!matchesText) return false;
       }
       return true;

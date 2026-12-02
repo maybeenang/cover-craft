@@ -118,10 +118,12 @@ const MOCK_TEMPLATES: TemplateSummary[] = [
 ];
 
 describe('CoverCraft Studio App', () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
+  type FetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  let defaultFetch: FetchFn;
+  let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
   beforeEach(() => {
-    fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    defaultFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
 
       if (url.startsWith('/api/templates')) {
@@ -216,8 +218,9 @@ describe('CoverCraft Studio App', () => {
       }
 
       return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
-    });
+    };
 
+    fetchMock = vi.fn(defaultFetch);
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -374,5 +377,256 @@ describe('CoverCraft Studio App', () => {
     await waitFor(() => {
       expect(screen.queryByText('Dribbble Hero')).not.toBeInTheDocument();
     });
+  });
+
+  it('filters templates by slot count (1, 2, 3, 4+) and handles null tags safely', async () => {
+    const templatesWithFour: TemplateSummary[] = [
+      ...MOCK_TEMPLATES,
+      {
+        id: 'desktop_020',
+        name: 'Desktop Quad 020',
+        category: 'desktop',
+        slotCount: 4,
+        tags: null as unknown as string[],
+        width: 1600,
+        height: 1200,
+        slots: [
+          {
+            id: 'slot_1',
+            x: 100,
+            y: 100,
+            width: 600,
+            height: 400,
+            rotation: 0,
+            radius: 20,
+            opacity: 1,
+            zIndex: 1,
+            hero: 1,
+            shadow: { preset: 'sm' },
+          },
+          {
+            id: 'slot_2',
+            x: 800,
+            y: 100,
+            width: 600,
+            height: 400,
+            rotation: 0,
+            radius: 20,
+            opacity: 1,
+            zIndex: 1,
+            hero: 0,
+            shadow: { preset: 'sm' },
+          },
+          {
+            id: 'slot_3',
+            x: 100,
+            y: 600,
+            width: 600,
+            height: 400,
+            rotation: 0,
+            radius: 20,
+            opacity: 1,
+            zIndex: 1,
+            hero: 0,
+            shadow: { preset: 'sm' },
+          },
+          {
+            id: 'slot_4',
+            x: 800,
+            y: 600,
+            width: 600,
+            height: 400,
+            rotation: 0,
+            radius: 20,
+            opacity: 1,
+            zIndex: 1,
+            hero: 0,
+            shadow: { preset: 'sm' },
+          },
+        ],
+      },
+    ];
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/templates')) {
+        return new Response(
+          JSON.stringify({ templates: templatesWithFour, total: templatesWithFour.length }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return defaultFetch(input, init);
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Desktop Quad 020')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^1$/ }));
+    expect(screen.getByText('Desktop 001')).toBeInTheDocument();
+    expect(screen.queryByText('Desktop 008')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^2$/ }));
+    expect(screen.getByText('Desktop 008')).toBeInTheDocument();
+    expect(screen.queryByText('Desktop 001')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^3$/ }));
+    expect(screen.getByText('Mobile Showcase 001')).toBeInTheDocument();
+    expect(screen.queryByText('Desktop Quad 020')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^4\+$/ }));
+    expect(screen.getByText('Desktop Quad 020')).toBeInTheDocument();
+    expect(screen.queryByText('Mobile Showcase 001')).not.toBeInTheDocument();
+
+    // Search with null tags must not throw.
+    fireEvent.click(screen.getByRole('button', { name: /^Any$/ }));
+    fireEvent.change(screen.getByPlaceholderText(/Search templates/i), {
+      target: { value: 'quad' },
+    });
+    expect(screen.getByText('Desktop Quad 020')).toBeInTheDocument();
+    expect(screen.queryByText('Desktop 001')).not.toBeInTheDocument();
+  });
+
+  it('computes exact fitted stage dimensions on ResizeObserver and drags slot offset accurately with pointercancel cleanup', async () => {
+    class MockResizeObserver {
+      private cb: ResizeObserverCallback;
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+      }
+      observe(target: Element) {
+        this.cb(
+          [
+            {
+              target,
+              contentRect: { width: 800, height: 448 } as DOMRectReadOnly,
+            } as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+
+    render(<App />);
+    await screen.findByText('Desktop 001');
+
+    // Switch to Square (1080x1080); in an 800x448 viewport minus 48px padding (752x400),
+    // exact fit dimensions must be 400x400 with zero horizontal letterboxing gap.
+    fireEvent.click(screen.getByRole('tab', { name: /^Export$/i }));
+    fireEvent.change(screen.getByLabelText(/Canvas preset/i), { target: { value: 'square' } });
+
+    const stageFrame = screen.getByTestId('canvas-stage-frame');
+    await waitFor(() => {
+      expect(stageFrame).toHaveStyle({ width: '400px', height: '400px' });
+    });
+
+    // Switch back to Dribbble (1600x1200) and drag slot_1 hitbox.
+    fireEvent.change(screen.getByLabelText(/Canvas preset/i), { target: { value: 'dribbble' } });
+    vi.spyOn(stageFrame, 'getBoundingClientRect').mockReturnValue({
+      width: 800,
+      height: 600,
+      top: 0,
+      left: 0,
+      right: 800,
+      bottom: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    const slot1Hitbox = await screen.findByRole('button', { name: /Select slot slot_1/i });
+    fireEvent.pointerDown(slot1Hitbox, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 125, clientY: 115 }));
+    fireEvent(window, new MouseEvent('pointercancel'));
+    // Must ignore moves after pointercancel.
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 250, clientY: 250 }));
+
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.slots?.slot_1?.offsetX).toBe(50);
+      expect(lastBody.slots?.slot_1?.offsetY).toBe(30);
+    });
+  });
+
+  it('surfaces background/logo upload and preset CRUD errors visibly without unhandled rejections', async () => {
+    let assetErrorMsg = 'disk full';
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/assets' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ error: assetErrorMsg }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/presets' && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            presets: [
+              {
+                id: 'preset-keep',
+                name: 'Existing Preset',
+                createdAt: '2026-12-02T12:00:00Z',
+                updatedAt: '2026-12-02T12:00:00Z',
+                scene: { templateId: 'desktop_001', preset: 'dribbble' },
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/presets' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ error: 'preset write failed' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/presets/preset-keep' && init?.method === 'DELETE') {
+        return new Response(JSON.stringify({ error: 'delete denied' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return defaultFetch(input, init);
+    });
+
+    render(<App />);
+    await screen.findByText('Desktop 001');
+
+    // Background image upload error
+    fireEvent.click(screen.getByRole('tab', { name: /^Backdrop$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^image$/i }));
+    const bgInput = screen.getByLabelText(/Upload background image/i);
+    fireEvent.change(bgInput, {
+      target: { files: [new File(['bad'], 'bg.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText(/disk full/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss upload error/i }));
+    expect(screen.queryByText(/disk full/i)).not.toBeInTheDocument();
+
+    // Logo image upload error
+    assetErrorMsg = 'logo too large';
+    fireEvent.click(screen.getByRole('tab', { name: /^Text$/i }));
+    const logoInput = screen.getByLabelText(/Upload logo image/i);
+    fireEvent.change(logoInput, {
+      target: { files: [new File(['bad'], 'logo.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText(/logo too large/i)).toBeInTheDocument();
+
+    // Preset save error preserves input name and surfaces alert
+    fireEvent.click(screen.getByRole('tab', { name: /^Export$/i }));
+    const presetInput = screen.getByPlaceholderText(/Preset name/i);
+    fireEvent.change(presetInput, { target: { value: 'Failed Preset' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }));
+    expect(await screen.findByText(/preset write failed/i)).toBeInTheDocument();
+    expect(presetInput).toHaveValue('Failed Preset');
+
+    // Preset delete error keeps preset in list and surfaces alert
+    expect(screen.getByText('Existing Preset')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Delete preset Existing Preset/i }));
+    expect(await screen.findByText(/delete denied/i)).toBeInTheDocument();
+    expect(screen.getByText('Existing Preset')).toBeInTheDocument();
   });
 });

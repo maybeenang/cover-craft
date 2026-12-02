@@ -48,7 +48,9 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
 
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [presets, setPresets] = useState<Preset[]>([]);
+  const [presetError, setPresetError] = useState<string | null>(null);
 
   const previewAbortRef = useRef<AbortController | null>(null);
 
@@ -61,20 +63,22 @@ export default function App() {
     setTemplatesLoading(true);
     listTemplates(undefined, controller.signal)
       .then((res) => {
-        setTemplates(res.templates);
+        if (controller.signal.aborted) return;
+        const list = res.templates || [];
+        setTemplates(list);
         setTemplatesError(null);
-        if (res.templates.length > 0) {
+        if (list.length > 0) {
           setScene((prev) => {
-            const exists = res.templates.some((t) => t.id === prev.templateId);
-            const first = res.templates[0];
+            const exists = list.some((t) => t.id === prev.templateId);
+            const first = list[0];
             if (!exists) {
-              setSelectedSlotId(first.slots[0]?.id ?? null);
+              setSelectedSlotId(first.slots?.[0]?.id ?? null);
               return { ...prev, templateId: first.id };
             }
-            const cur = res.templates.find((t) => t.id === prev.templateId);
+            const cur = list.find((t) => t.id === prev.templateId);
             if (cur) {
               setSelectedSlotId((s) =>
-                s && cur.slots.some((sl) => sl.id === s) ? s : cur.slots[0]?.id ?? null,
+                s && (cur.slots || []).some((sl) => sl.id === s) ? s : cur.slots?.[0]?.id ?? null,
               );
             }
             return prev;
@@ -82,16 +86,21 @@ export default function App() {
         }
       })
       .catch((err) => {
-        if ((err as Error).name !== 'AbortError') {
-          setTemplatesError(err instanceof Error ? err.message : 'Failed to load templates.');
-        }
+        if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
+        setTemplatesError(err instanceof Error ? err.message : 'Failed to load templates.');
       })
       .finally(() => {
-        setTemplatesLoading(false);
+        if (!controller.signal.aborted) {
+          setTemplatesLoading(false);
+        }
       });
 
     listPresets(controller.signal)
-      .then((res) => setPresets(res.presets))
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPresets(res.presets || []);
+        }
+      })
       .catch(() => {
         // Presets list failure shouldn't block studio boot.
       });
@@ -111,10 +120,12 @@ export default function App() {
       setPreviewLoading(true);
       previewScene(scene, controller.signal)
         .then((svg) => {
+          if (previewAbortRef.current !== controller) return;
           setPreviewSvg(svg);
           setPreviewError(null);
         })
         .catch((err) => {
+          if (previewAbortRef.current !== controller) return;
           if ((err as Error).name !== 'AbortError') {
             setPreviewError(err instanceof Error ? err.message : 'Preview render failed.');
           }
@@ -158,13 +169,14 @@ export default function App() {
 
   const handleUploadImageFiles = useCallback(
     async (files: File[], targetSlotId?: string) => {
+      setUploadError(null);
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         try {
           const uploaded = await uploadAssetFile(file, file.name || 'image.png');
           assignUploadedAsset(uploaded, i === 0 ? targetSlotId : undefined);
         } catch (err) {
-          setPreviewError(err instanceof Error ? err.message : 'Image upload failed.');
+          setUploadError(err instanceof Error ? err.message : 'Image upload failed.');
         }
       }
     },
@@ -223,26 +235,36 @@ export default function App() {
   }, []);
 
   const handleUploadBgImage = async (file: File) => {
-    const asset = await uploadAssetFile(file, file.name || 'background.png');
-    setScene((prev) => ({
-      ...prev,
-      background: {
-        ...(prev.background || {}),
-        type: 'image',
-        image: asset.assetUri,
-      },
-    }));
+    setUploadError(null);
+    try {
+      const asset = await uploadAssetFile(file, file.name || 'background.png');
+      setScene((prev) => ({
+        ...prev,
+        background: {
+          ...(prev.background || {}),
+          type: 'image',
+          image: asset.assetUri,
+        },
+      }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Background image upload failed.');
+    }
   };
 
   const handleUploadLogoImage = async (file: File) => {
-    const asset = await uploadAssetFile(file, file.name || 'logo.png');
-    setScene((prev) => ({
-      ...prev,
-      overlay: {
-        ...(prev.overlay || {}),
-        logo: asset.assetUri,
-      },
-    }));
+    setUploadError(null);
+    try {
+      const asset = await uploadAssetFile(file, file.name || 'logo.png');
+      setScene((prev) => ({
+        ...prev,
+        overlay: {
+          ...(prev.overlay || {}),
+          logo: asset.assetUri,
+        },
+      }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Logo image upload failed.');
+    }
   };
 
   const handleMatchPalette = async (source: string): Promise<PaletteResult | null> => {
@@ -251,10 +273,12 @@ export default function App() {
     try {
       const res = await extractPalette(source);
       setPaletteResult(res);
+      const gradients = res.suggestedGradients || [];
+      const palette = res.palette || [];
       const gradient =
-        res.suggestedGradients[0] && res.suggestedGradients[0].length >= 2
-          ? res.suggestedGradients[0]
-          : [res.dominant, res.palette[1] || res.dominant];
+        gradients[0] && gradients[0].length >= 2
+          ? gradients[0]
+          : [res.dominant, palette[1] || res.dominant];
       setScene((prev) => ({
         ...prev,
         background: {
@@ -299,7 +323,9 @@ export default function App() {
         link.click();
         link.remove();
         if (typeof URL.revokeObjectURL === 'function') {
-          URL.revokeObjectURL(blobUrl);
+          window.setTimeout(() => {
+            URL.revokeObjectURL(blobUrl);
+          }, 1000);
         }
       }
 
@@ -312,20 +338,35 @@ export default function App() {
     }
   };
 
-  const handleSavePreset = async (name: string) => {
-    const saved = await savePreset({ name, scene });
-    setPresets((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+  const handleSavePreset = async (name: string): Promise<boolean> => {
+    setPresetError(null);
+    try {
+      const saved = await savePreset({ name, scene });
+      setPresets((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+      return true;
+    } catch (err) {
+      setPresetError(err instanceof Error ? err.message : 'Failed to save preset.');
+      return false;
+    }
   };
 
   const handleLoadPreset = (preset: Preset) => {
+    setPresetError(null);
     setScene(preset.scene);
     const tmpl = templates.find((t) => t.id === preset.scene.templateId);
-    setSelectedSlotId(tmpl?.slots[0]?.id ?? null);
+    setSelectedSlotId(tmpl?.slots?.[0]?.id ?? null);
   };
 
-  const handleDeletePreset = async (id: string) => {
-    await deletePreset(id);
-    setPresets((prev) => prev.filter((p) => p.id !== id));
+  const handleDeletePreset = async (id: string): Promise<boolean> => {
+    setPresetError(null);
+    try {
+      await deletePreset(id);
+      setPresets((prev) => prev.filter((p) => p.id !== id));
+      return true;
+    } catch (err) {
+      setPresetError(err instanceof Error ? err.message : 'Failed to delete preset.');
+      return false;
+    }
   };
 
   return (
@@ -359,11 +400,12 @@ export default function App() {
           </button>
           <button
             type="button"
+            disabled={exporting}
             onClick={() => {
               setActiveTab('export');
               void handleExport();
             }}
-            className="tactile-primary h-8 px-3.5 rounded-[6px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="tactile-primary h-8 px-3.5 rounded-[6px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <Download className="w-3.5 h-3.5" />
             Export
@@ -403,6 +445,8 @@ export default function App() {
           onUploadFiles={handleUploadImageFiles}
           onUploadBgImage={handleUploadBgImage}
           onUploadLogoImage={handleUploadLogoImage}
+          uploadError={uploadError}
+          onClearUploadError={() => setUploadError(null)}
           onOpenCapture={() => setCaptureOpen(true)}
           onMatchPalette={handleMatchPalette}
           paletteResult={paletteResult}
@@ -416,6 +460,8 @@ export default function App() {
           onExportQualityChange={setExportQuality}
           onExport={handleExport}
           presets={presets}
+          presetError={presetError}
+          onClearPresetError={() => setPresetError(null)}
           onSavePreset={handleSavePreset}
           onLoadPreset={handleLoadPreset}
           onDeletePreset={handleDeletePreset}
