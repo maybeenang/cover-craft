@@ -159,11 +159,11 @@
       "zIndex": 16,
       "hero": 1,
       "shadow": {
-        "preset": "md",
-        "blur": 42.0,
+        "preset": "lg",
+        "blur": 64.0,
         "offsetX": 0.0,
-        "offsetY": 16.0,
-        "opacity": 0.084,
+        "offsetY": 24.0,
+        "opacity": 0.147,
         "color": "#000000"
       }
     },

@@ -544,6 +544,32 @@ def recover_shadowed_edges(px: bytes, cards: List[dict]) -> List[dict]:
         }
         ext_map = {"left": 0.0, "right": 0.0, "top": 0.0, "bottom": 0.0}
 
+        def find_step_ext(wx: float, wy: float, ox: float, oy: float, max_d: int, min_v_cur: float) -> Tuple[str, float]:
+            for d in range(2, max_d, 2):
+                tx, ty = wx + ox * d, wy + oy * d
+                if tx <= 2 or tx >= CANVAS_W - 3 or ty <= 2 or ty >= CANVAS_H - 3:
+                    return ("border", 0.0)
+                if any(
+                    oi != ci and point_in_obb(tx, ty, oc["cx"], oc["cy"], oc["w"], oc["h"], oc["ang"], pad=4.0)
+                    for oi, oc in enumerate(cards)
+                ):
+                    return ("occ", 0.0)
+                v_cur = sample_gray(px, tx, ty)
+                v_nxt = sample_gray(px, tx + ox * 4, ty + oy * 4)
+                if v_cur < 208.0 or (v_nxt - v_cur >= 8.0):
+                    return ("occ" if v_nxt - v_cur >= 8.0 else "dark", 0.0)
+                if (v_cur - v_nxt) >= 10.0 and v_cur >= min_v_cur and v_nxt <= 236.0:
+                    mid = 0.5 * (v_cur + v_nxt)
+                    cross_d = float(d)
+                    for sub in range(d, d + 5):
+                        vs = sample_gray(px, wx + ox * sub, wy + oy * sub)
+                        vs2 = sample_gray(px, wx + ox * (sub + 1), wy + oy * (sub + 1))
+                        if vs >= mid >= vs2:
+                            cross_d = sub + (vs - mid) / max(1e-6, vs - vs2)
+                            break
+                    return ("step", cross_d)
+            return ("miss", 0.0)
+
         for side, (samples, (nx, ny)) in side_defs.items():
             ox, oy = rotate_point(nx, ny, ang)
             valid = 0
@@ -562,34 +588,11 @@ def recover_shadowed_edges(px: bytes, cards: List[dict]) -> List[dict]:
                 if v_in - v_out_near >= 10.0 and v_out_near <= 240.0:
                     already_sharp += 1
                     continue
-
-                for d in range(2, 136, 2):
-                    tx, ty = wx + ox * d, wy + oy * d
-                    if tx <= 2 or tx >= CANVAS_W - 3 or ty <= 2 or ty >= CANVAS_H - 3:
-                        break
-                    if any(
-                        oi != ci and point_in_obb(tx, ty, oc["cx"], oc["cy"], oc["w"], oc["h"], oc["ang"], pad=4.0)
-                        for oi, oc in enumerate(cards)
-                    ):
-                        occluder_hits += 1
-                        break
-                    v_cur = sample_gray(px, tx, ty)
-                    v_nxt = sample_gray(px, tx + ox * 4, ty + oy * 4)
-                    if v_cur < 208.0 or (v_nxt - v_cur >= 8.0):
-                        if v_nxt - v_cur >= 8.0:
-                            occluder_hits += 1
-                        break
-                    if (v_cur - v_nxt) >= 10.0 and v_cur >= 214.0 and v_nxt <= 236.0:
-                        mid = 0.5 * (v_cur + v_nxt)
-                        cross_d = float(d)
-                        for sub in range(d, d + 5):
-                            vs = sample_gray(px, wx + ox * sub, wy + oy * sub)
-                            vs2 = sample_gray(px, wx + ox * (sub + 1), wy + oy * (sub + 1))
-                            if vs >= mid >= vs2:
-                                cross_d = sub + (vs - mid) / max(1e-6, vs - vs2)
-                                break
-                        step_exts.append(cross_d)
-                        break
+                kind, cross_d = find_step_ext(wx, wy, ox, oy, 136, 214.0)
+                if kind == "occ":
+                    occluder_hits += 1
+                elif kind == "step":
+                    step_exts.append(cross_d)
 
             if (
                 valid >= 2
@@ -600,6 +603,39 @@ def recover_shadowed_edges(px: bytes, cards: List[dict]) -> List[dict]:
                 step_exts.sort()
                 if step_exts[-1] - step_exts[0] <= 24.0:
                     ext_map[side] = step_exts[len(step_exts) // 2]
+                    continue
+
+            # Recover partially occluded darkened sides when peeking segments share a sharp outer step
+            if valid >= 2 and already_sharp == 0 and occluder_hits > 0:
+                wide_t = (-0.94, -0.88, -0.80, -0.60, -0.30, 0.0, 0.30, 0.60, 0.80, 0.88, 0.94)
+                wide_samples = [
+                    ((-hw, t * hh) if side == "left" else (hw, t * hh) if side == "right" else (t * hw, -hh) if side == "top" else (t * hw, hh))
+                    for t in wide_t
+                ]
+                w_sharp = 0
+                w_exts: List[float] = []
+                w_bg_miss = 0
+                for lx, ly in wide_samples:
+                    rx, ry = rotate_point(lx, ly, ang)
+                    wx, wy = cx + rx, cy + ry
+                    if not (6 <= wx < CANVAS_W - 6 and 6 <= wy < CANVAS_H - 6):
+                        continue
+                    v_in = max(sample_gray(px, wx - ox * d, wy - oy * d) for d in (2, 4, 6))
+                    v_out_near = min(sample_gray(px, wx + ox * 4, wy + oy * 4), sample_gray(px, wx + ox * 8, wy + oy * 8))
+                    if v_in - v_out_near >= 10.0 and v_out_near <= 240.0:
+                        w_sharp += 1
+                        break
+                    if v_in > 232.0:
+                        w_bg_miss += 1
+                        continue
+                    kind, cross_d = find_step_ext(wx, wy, ox, oy, 540, 210.0)
+                    if kind == "step":
+                        w_exts.append(cross_d)
+                    elif kind != "occ":
+                        w_bg_miss += 1
+                if w_sharp == 0 and w_bg_miss == 0 and len(w_exts) >= 2 and max(w_exts) - min(w_exts) <= 12.0:
+                    w_exts.sort()
+                    ext_map[side] = w_exts[len(w_exts) // 2]
 
         dl = -ext_map["left"]
         dr = ext_map["right"]
@@ -610,7 +646,7 @@ def recover_shadowed_edges(px: bytes, cards: List[dict]) -> List[dict]:
         du = 0.5 * (dl + dr)
         dv = 0.5 * (dt + db)
         dcx, dcy = rotate_point(du, dv, ang)
-        extended = any(v > 0.0 for v in ext_map.values())
+        ext_sides = {k for k, v in ext_map.items() if v > 0.0}
         out_cards.append(
             {
                 **card,
@@ -618,7 +654,8 @@ def recover_shadowed_edges(px: bytes, cards: List[dict]) -> List[dict]:
                 "cy": cy + dcy,
                 "w": new_w,
                 "h": new_h,
-                "shadow_extended": card.get("shadow_extended", False) or extended,
+                "shadow_extended": card.get("shadow_extended", False) or bool(ext_sides),
+                "shadow_ext_sides": set(card.get("shadow_ext_sides", ())) | ext_sides,
             }
         )
     return out_cards
@@ -643,11 +680,13 @@ def analyze_side_and_occluders(
 
     states: Dict[str, str] = {}
     above_me: List[int] = []
+    sharp_sides = set(card.get("sharp_sides", ())) | set(card.get("shadow_ext_sides", ()))
 
     for side, (samples, (nx, ny)) in side_defs.items():
         ox, oy = rotate_point(nx, ny, ang)
         canvas_hits = 0
         occ_hits = 0
+        sharp_hits = 0
         valid = 0
 
         for lx, ly in samples:
@@ -665,6 +704,8 @@ def analyze_side_and_occluders(
             v_out_near = min(sample_gray(px, wx + ox * d, wy + oy * d) for d in (4, 8, 12))
 
             is_sharp_free_edge = (v_in - v_out_near >= 10.0) and (v_out_near <= 240.0)
+            if is_sharp_free_edge:
+                sharp_hits += 1
 
             if not is_sharp_free_edge:
                 # Stepping outward hits an occluding card across a shadow seam (including
@@ -697,6 +738,9 @@ def analyze_side_and_occluders(
                         occ_hits += 1
                         break
 
+        if sharp_hits >= 1:
+            sharp_sides.add(side)
+
         if canvas_hits >= 3 or (canvas_hits >= 1 and valid == 0):
             states[side] = "canvas"
         elif valid > 0 and occ_hits >= max(1, (valid + 1) // 2):
@@ -704,13 +748,15 @@ def analyze_side_and_occluders(
         else:
             states[side] = "free"
 
+    card["sharp_sides"] = sharp_sides
     return ("", states, above_me)
 
 
 def refine_free_edges(px: bytes, card: dict, sides: Dict[str, str]) -> dict:
-    """Refine free edges to 1-pixel accuracy on 1600x1200."""
+    """Refine free (or partially occluded sharp) edges to 1-pixel accuracy on 1600x1200."""
     cx, cy, w, h, ang = card["cx"], card["cy"], card["w"], card["h"], card["ang"]
     hw, hh = 0.5 * w, 0.5 * h
+    sharp_sides = card.get("sharp_sides", set())
 
     def find_edge_offset(base_pts: List[Tuple[float, float]], nx: float, ny: float) -> float:
         wnx, wny = rotate_point(nx, ny, ang)
@@ -737,14 +783,24 @@ def refine_free_edges(px: bytes, card: dict, sides: Dict[str, str]) -> dict:
         return offsets[len(offsets) // 2]
 
     dl = dr = dt = db = 0.0
+    free_ts = (-0.6, -0.3, 0, 0.3, 0.6)
+    part_ts = (-0.8, -0.5, -0.2, 0.2, 0.5, 0.8)
     if sides["left"] == "free":
-        dl = -find_edge_offset([(-hw, t * hh * 0.5) for t in (-0.6, -0.3, 0, 0.3, 0.6)], -1, 0)
+        dl = -find_edge_offset([(-hw, t * hh * 0.5) for t in free_ts], -1, 0)
+    elif sides["left"] == "occluded" and "left" in sharp_sides:
+        dl = -find_edge_offset([(-hw, t * hh * 0.5) for t in part_ts], -1, 0)
     if sides["right"] == "free":
-        dr = find_edge_offset([(hw, t * hh * 0.5) for t in (-0.6, -0.3, 0, 0.3, 0.6)], 1, 0)
+        dr = find_edge_offset([(hw, t * hh * 0.5) for t in free_ts], 1, 0)
+    elif sides["right"] == "occluded" and "right" in sharp_sides:
+        dr = find_edge_offset([(hw, t * hh * 0.5) for t in part_ts], 1, 0)
     if sides["top"] == "free":
-        dt = -find_edge_offset([(t * hw * 0.5, -hh) for t in (-0.6, -0.3, 0, 0.3, 0.6)], 0, -1)
+        dt = -find_edge_offset([(t * hw * 0.5, -hh) for t in free_ts], 0, -1)
+    elif sides["top"] == "occluded" and "top" in sharp_sides:
+        dt = -find_edge_offset([(t * hw * 0.5, -hh) for t in part_ts], 0, -1)
     if sides["bottom"] == "free":
-        db = find_edge_offset([(t * hw * 0.5, hh) for t in (-0.6, -0.3, 0, 0.3, 0.6)], 0, 1)
+        db = find_edge_offset([(t * hw * 0.5, hh) for t in free_ts], 0, 1)
+    elif sides["bottom"] == "occluded" and "bottom" in sharp_sides:
+        db = find_edge_offset([(t * hw * 0.5, hh) for t in part_ts], 0, 1)
 
     new_w = max(4.0, w + dr - dl)
     new_h = max(4.0, h + db - dt)
@@ -982,12 +1038,17 @@ def reconstruct_clipped_cards(cards: List[dict], sides_list: List[Dict[str, str]
             if target_h == h:
                 target_h = max(h, target_w / default_ar)
 
+        sharp_sides = c.get("sharp_sides", set())
         du = 0.0
         dv = 0.0
         if target_w > w + 0.5:
             if s["left"] == "free" and s["right"] != "free":
                 du = 0.5 * (target_w - w)
             elif s["right"] == "free" and s["left"] != "free":
+                du = -0.5 * (target_w - w)
+            elif s["left"] == "occluded" and "left" in sharp_sides and s["right"] == "canvas":
+                du = 0.5 * (target_w - w)
+            elif s["right"] == "occluded" and "right" in sharp_sides and s["left"] == "canvas":
                 du = -0.5 * (target_w - w)
             else:
                 # Both sides non-free (e.g. occluded + canvas): align to a matching column sibling edge
@@ -1009,6 +1070,10 @@ def reconstruct_clipped_cards(cards: List[dict], sides_list: List[Dict[str, str]
             if s["top"] == "free" and s["bottom"] != "free":
                 dv = 0.5 * (target_h - h)
             elif s["bottom"] == "free" and s["top"] != "free":
+                dv = -0.5 * (target_h - h)
+            elif s["top"] == "occluded" and "top" in sharp_sides and s["bottom"] == "canvas":
+                dv = 0.5 * (target_h - h)
+            elif s["bottom"] == "occluded" and "bottom" in sharp_sides and s["top"] == "canvas":
                 dv = -0.5 * (target_h - h)
             else:
                 aligned_top = any(
@@ -1088,11 +1153,12 @@ def measure_shadow(
     is_occluded_by_any: bool,
     is_occluding_any: bool,
 ) -> dict:
-    """Estimate drop shadow preset and numeric parameters outside free edges.
+    """Estimate drop shadow preset and numeric parameters outside all free edges.
 
-    Only attributes a shadow to card `c` if darkening peaks adjacent to `c`'s edge
-    (not rising toward a neighbor card's halo or edge fringe) and holds consistently
-    across probes on that edge.
+    Probes every free side (bottom, right, left, top). Neighbor-halo rejection
+    (darkening rising toward a distant halo) is only applied when another card lies
+    near that probe direction, so offset floor shadows on single-card or open
+    edges (e.g., desktop_003, mobile_002) are preserved accurately.
     """
     cx, cy, w, h, ang = c["cx"], c["cy"], c["w"], c["h"], c["ang"]
     hw, hh = 0.5 * w, 0.5 * h
@@ -1101,15 +1167,15 @@ def measure_shadow(
     if sides["bottom"] == "free":
         edge_groups.append(([((-0.42 * hw, hh), (0.0, 1.0)), ((0.0, hh), (0.0, 1.0)), ((0.42 * hw, hh), (0.0, 1.0))], True))
     if sides["right"] == "free":
-        edge_groups.append(([( (hw, -0.42 * hh), (1.0, 0.0)), ((hw, 0.0), (1.0, 0.0)), ((hw, 0.42 * hh), (1.0, 0.0))], True))
-    if not edge_groups:
-        if sides["left"] == "free":
-            edge_groups.append(([((-hw, -0.42 * hh), (-1.0, 0.0)), ((-hw, 0.0), (-1.0, 0.0)), ((-hw, 0.42 * hh), (-1.0, 0.0))], False))
-        if sides["top"] == "free":
-            edge_groups.append(([((-0.42 * hw, -hh), (0.0, -1.0)), ((0.0, -hh), (0.0, -1.0)), ((0.42 * hw, -hh), (0.0, -1.0))], False))
+        edge_groups.append(([((hw, -0.42 * hh), (1.0, 0.0)), ((hw, 0.0), (1.0, 0.0)), ((hw, 0.42 * hh), (1.0, 0.0))], True))
+    if sides["left"] == "free":
+        edge_groups.append(([((-hw, -0.42 * hh), (-1.0, 0.0)), ((-hw, 0.0), (-1.0, 0.0)), ((-hw, 0.42 * hh), (-1.0, 0.0))], False))
+    if sides["top"] == "free":
+        edge_groups.append(([((-0.42 * hw, -hh), (0.0, -1.0)), ((0.0, -hh), (0.0, -1.0)), ((0.42 * hw, -hh), (0.0, -1.0))], False))
 
     best_drop = 0.0
     peak_dist = 0.0
+    multi_card = len(other_cards) > 1
     for probes, allow_occluding_shade in edge_groups:
         edge_drops: List[Tuple[float, float]] = []
         saw_clean_unshaded = False
@@ -1127,12 +1193,23 @@ def measure_shadow(
                 saw_shaded_interior = True
                 continue
 
+            has_nb_in_dir = multi_card and any(
+                oi != self_idx
+                and point_in_obb(
+                    wx + wnx * dd, wy + wny * dd,
+                    oc["cx"], oc["cy"], oc["w"], oc["h"], oc["ang"], pad=160.0,
+                )
+                for oi, oc in enumerate(other_cards)
+                for dd in (24, 64, 112, 160)
+            )
+
             near_min = 255.0
             near_peak_d = 0.0
             far_min = 255.0
             far_peak_d = 0.0
             has_near = False
-            for d in range(4, 70, 2):
+            max_d = 70 if has_nb_in_dir else 160
+            for d in range(4, max_d, 2):
                 tx, ty = wx + wnx * d, wy + wny * d
                 if not (0 <= tx < CANVAS_W and 0 <= ty < CANVAS_H):
                     break
@@ -1159,11 +1236,17 @@ def measure_shadow(
             if not has_near:
                 continue
             near_drop = max(0.0, 238.0 - near_min)
-            if near_drop < 2.0:
-                saw_clean_unshaded = True
-            # Reject darkening that intensifies far from the card edge (neighbor's shadow halo)
-            if near_drop < 5.0 or far_min < near_min - 1.0:
-                continue
+            overall_drop = max(0.0, 238.0 - min(near_min, far_min))
+            if has_nb_in_dir:
+                if near_drop <= 2.5:
+                    saw_clean_unshaded = True
+                # Reject darkening that intensifies far from the card edge toward a neighbor halo
+                if near_drop < 5.0 or far_min < near_min - 1.0:
+                    continue
+            else:
+                if overall_drop < 5.0:
+                    saw_clean_unshaded = True
+                    continue
             probe_min = min(near_min, far_min)
             probe_peak_d = near_peak_d if near_min <= far_min else far_peak_d
             edge_drops.append((max(0.0, 238.0 - probe_min), probe_peak_d))
@@ -1497,8 +1580,9 @@ def render_mask_from_template(tmpl: dict) -> Image.Image:
 def compute_fidelity_metrics(orig: Image.Image, pred_mask: Image.Image) -> Tuple[float, float, float]:
     """Compute (white_recall, non_card_spill, card_iou) comparing reconstructed mask vs original PNG.
 
-    Uses full-resolution card-edge barriers so darkened card interiors are retained as valid
-    cards while spills into clean background or non-card shadow regions (v < 252) are penalized.
+    Uses full-resolution card-edge barriers plus an exterior shadow/background flood
+    from #EEEEEE plateaus so darkened card interiors are retained while gt_card cannot
+    leak outward across low-gradient shadow transitions into exterior shadow zones.
     """
     w, h = 800, 600
     gray_full = orig.convert("L")
@@ -1512,9 +1596,9 @@ def compute_fidelity_metrics(orig: Image.Image, pred_mask: Image.Image) -> Tuple
 
     barrier = bytearray(1 if eb[i] >= 6 else 0 for i in range(w * h))
 
-    # Exclude large flat #EEEEEE canvas gutters (exact-238 plateau) so soft card shadows
-    # do not bridge gt_card flood-fill into the unshadowed background, without cutting
-    # off thin <= 50% exact-238 intensity bands inside xl-shadowed cards.
+    # Exclude flat #EEEEEE canvas plateaus (exact-238 background, including smaller
+    # border pockets between tilted cards where exact-238 ratio >= 0.80) without
+    # cutting off thin <= 55% exact-238 gradient bands inside shadowed cards.
     clean_bg = bytearray(w * h)
     vis_bg = bytearray(w * h)
     for i in range(w * h):
@@ -1542,16 +1626,37 @@ def compute_fidelity_metrics(orig: Image.Image, pred_mask: Image.Image) -> Tuple
             if cy + 1 < h and not vis_bg[c + w] and 236 <= rb[c + w] <= 240 and eb[c + w] <= 3:
                 vis_bg[c + w] = 1
                 cq.append(c + w)
-        if len(pts) >= 2500 and exact_238 / len(pts) >= 0.65:
+        ratio_238 = exact_238 / len(pts)
+        if (len(pts) >= 2500 and ratio_238 >= 0.65) or (len(pts) >= 80 and ratio_238 >= 0.80):
             for p_idx in pts:
                 clean_bg[p_idx] = 1
                 barrier[p_idx] = 1
 
-    # Connected components of non-barrier regions: max_v >= 245 identifies cards vs shadow/bg
+    # Flood exterior shadow/fade zones outward from #EEEEEE clean_bg across smooth (eb < 6)
+    # gradients below pure-white card threshold (< 250) so gt_card cannot swallow shadows.
+    exterior = bytearray(clean_bg)
+    eq = deque(i for i in range(w * h) if clean_bg[i])
+    while eq:
+        c = eq.popleft()
+        cy, cx = divmod(c, w)
+        if cx > 0 and not exterior[c - 1] and not barrier[c - 1] and rb[c - 1] < 250:
+            exterior[c - 1] = 1
+            eq.append(c - 1)
+        if cx + 1 < w and not exterior[c + 1] and not barrier[c + 1] and rb[c + 1] < 250:
+            exterior[c + 1] = 1
+            eq.append(c + 1)
+        if cy > 0 and not exterior[c - w] and not barrier[c - w] and rb[c - w] < 250:
+            exterior[c - w] = 1
+            eq.append(c - w)
+        if cy + 1 < h and not exterior[c + w] and not barrier[c + w] and rb[c + w] < 250:
+            exterior[c + w] = 1
+            eq.append(c + w)
+
+    # Connected components of non-barrier, non-exterior regions: max_v >= 245 identifies cards
     gt_card = bytearray(w * h)
     vis = bytearray(w * h)
     for i in range(w * h):
-        if barrier[i] or vis[i]:
+        if barrier[i] or exterior[i] or vis[i]:
             continue
         cq = deque([i])
         vis[i] = 1
@@ -1563,16 +1668,16 @@ def compute_fidelity_metrics(orig: Image.Image, pred_mask: Image.Image) -> Tuple
             if rb[c] > max_v:
                 max_v = rb[c]
             cy, cx = divmod(c, w)
-            if cx > 0 and not barrier[c - 1] and not vis[c - 1]:
+            if cx > 0 and not barrier[c - 1] and not exterior[c - 1] and not vis[c - 1]:
                 vis[c - 1] = 1
                 cq.append(c - 1)
-            if cx + 1 < w and not barrier[c + 1] and not vis[c + 1]:
+            if cx + 1 < w and not barrier[c + 1] and not exterior[c + 1] and not vis[c + 1]:
                 vis[c + 1] = 1
                 cq.append(c + 1)
-            if cy > 0 and not barrier[c - w] and not vis[c - w]:
+            if cy > 0 and not barrier[c - w] and not exterior[c - w] and not vis[c - w]:
                 vis[c - w] = 1
                 cq.append(c - w)
-            if cy + 1 < h and not barrier[c + w] and not vis[c + w]:
+            if cy + 1 < h and not barrier[c + w] and not exterior[c + w] and not vis[c + w]:
                 vis[c + w] = 1
                 cq.append(c + w)
         if max_v >= 245 and len(pts) >= 150:
@@ -1580,7 +1685,9 @@ def compute_fidelity_metrics(orig: Image.Image, pred_mask: Image.Image) -> Tuple
                 gt_card[p_idx] = 1
 
     for i in range(w * h):
-        if barrier[i] and rb[i] >= 246 and not clean_bg[i]:
+        if (barrier[i] or exterior[i]) and rb[i] >= 250 and not clean_bg[i]:
+            gt_card[i] = 1
+        elif barrier[i] and rb[i] >= 246 and not clean_bg[i] and not exterior[i]:
             gt_card[i] = 1
 
     white_total = 0
@@ -1653,6 +1760,16 @@ def build_verify_preview(orig: Image.Image, tmpl: dict) -> Image.Image:
     return pair
 
 
+REGRESSION_SHADOW_TARGETS = (
+    "desktop_002",
+    "desktop_003",
+    "mobile_002",
+    "mobile_008",
+    "mobile_035",
+    "mobile_036",
+)
+
+
 def validate_template_invariants(tmpl: dict, recall: float, spill: float, iou: float) -> List[str]:
     """Return structural and fidelity violation messages for a single template."""
     errs: List[str] = []
@@ -1684,6 +1801,18 @@ def validate_template_invariants(tmpl: dict, recall: float, spill: float, iou: f
         errs.append(f"{tmpl['id']}: white_recall={recall:.4f} < 0.99")
     if spill > 0.012:
         errs.append(f"{tmpl['id']}: non_card_spill={spill:.4f} > 0.012")
+
+    if tmpl["id"] in REGRESSION_SHADOW_TARGETS:
+        if iou < 0.98:
+            errs.append(f"{tmpl['id']}: regression target card_iou={iou:.4f} < 0.98")
+        if len(heroes) == 1:
+            hero_sh = heroes[0].get("shadow", {}).get("preset", "none")
+            if hero_sh == "none":
+                errs.append(f"{tmpl['id']}: regression target hero {heroes[0]['id']} has shadow preset=none")
+        if "shadow" not in tmpl.get("tags", []):
+            errs.append(f"{tmpl['id']}: regression target missing 'shadow' tag")
+        if len(slots) > 1 and "layered" not in tmpl.get("tags", []):
+            errs.append(f"{tmpl['id']}: regression target missing 'layered' tag")
     return errs
 
 
@@ -1694,11 +1823,11 @@ def process_archive(
     verify_dir: Optional[Path],
     quiet: bool,
     verify_only: bool = False,
-) -> Tuple[List[Tuple[str, int, float, float, float]], List[str]]:
+) -> Tuple[List[Tuple[str, int, float, float, float, Optional[dict]]], List[str]]:
     cat_dir = out_dir / category
     if not verify_only:
         cat_dir.mkdir(parents=True, exist_ok=True)
-    results: List[Tuple[str, int, float, float, float]] = []
+    results: List[Tuple[str, int, float, float, float, Optional[dict]]] = []
     previews: List[Tuple[str, Image.Image, float]] = []
     violations: List[str] = []
 
@@ -1723,7 +1852,7 @@ def process_archive(
 
             pred_mask = render_mask_from_template(tmpl)
             recall, non_card_spill, card_iou = compute_fidelity_metrics(im, pred_mask)
-            results.append((tmpl_id, len(tmpl["slots"]), card_iou, recall, non_card_spill))
+            results.append((tmpl_id, len(tmpl["slots"]), card_iou, recall, non_card_spill, tmpl if tmpl_id in REGRESSION_SHADOW_TARGETS else None))
             if verify_only:
                 violations.extend(validate_template_invariants(tmpl, recall, non_card_spill, card_iou))
 
@@ -1771,7 +1900,7 @@ def main() -> int:
     out_dir = Path(args.out_dir).resolve()
     verify_dir = Path(args.verify_dir).resolve() if args.verify_dir else None
 
-    all_results: List[Tuple[str, int, float, float, float]] = []
+    all_results: List[Tuple[str, int, float, float, float, Optional[dict]]] = []
     all_violations: List[str] = []
     for zpath, cat in [(desktop_zip, "desktop"), (mobile_zip, "mobile")]:
         res, viol = process_archive(zpath, cat, out_dir, verify_dir, args.quiet, verify_only=args.verify)
@@ -1788,15 +1917,37 @@ def main() -> int:
         f"Fidelity summary: avg IoU={avg_iou:.4f}, min IoU={min_iou:.4f}, "
         f"min white_recall={min_rec:.4f}, max non_card_spill={max_spill:.4f}"
     )
-    for tid, sc, iou, rec, spill in sorted(all_results, key=lambda x: x[2])[:8]:
+    for tid, sc, iou, rec, spill, _ in sorted(all_results, key=lambda x: x[2])[:8]:
         print(f"  lowest IoU: {tid} slots={sc} iou={iou:.4f} recall={rec:.4f} non_card_spill={spill:.4f}")
+    if args.verify:
+        by_id = {r[0]: r for r in all_results}
+        print("Regression target checks:")
+        for tid in REGRESSION_SHADOW_TARGETS:
+            row = by_id.get(tid)
+            if row is None or row[5] is None:
+                all_violations.append(f"missing regression target: {tid}")
+                continue
+            _, _, iou, rec, spill, tmpl = row
+            slots = tmpl["slots"]
+            max_z = max(s["zIndex"] for s in slots)
+            heroes = [s for s in slots if s.get("hero") == 1]
+            hero_desc = (
+                f"{heroes[0]['id']}@z{heroes[0]['zIndex']}/{max_z} "
+                f"shadow={heroes[0]['shadow'].get('preset', 'none')}"
+                if len(heroes) == 1
+                else f"heroes={len(heroes)}"
+            )
+            print(
+                f"  target {tid}: iou={iou:.4f} recall={rec:.4f} spill={spill:.4f} "
+                f"{hero_desc} tags={tmpl['tags']}"
+            )
     if args.verify and all_violations:
         print(f"\nVerification FAILED ({len(all_violations)} violations):")
         for v in all_violations:
             print(f"  - {v}")
         return 1
     if args.verify:
-        print("Verification PASSED: all 96 templates pass strict fidelity and structural invariants.")
+        print("Verification PASSED: all 96 templates pass strict fidelity, regression target, and structural invariants.")
     return 0
 
 

@@ -27,13 +27,13 @@
         "blur": 42.0,
         "offsetX": 0.0,
         "offsetY": 16.0,
-        "opacity": 0.071,
+        "opacity": 0.08,
         "color": "#000000"
       }
     },
     {
       "id": "slot_2",
-      "x": 399.4,
+      "x": 399.2,
       "y": 209.4,
       "width": 399.5,
       "height": 864.1,

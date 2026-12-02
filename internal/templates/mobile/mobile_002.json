@@ -3,7 +3,8 @@
   "name": "Mobile 002",
   "category": "mobile",
   "tags": [
-    "single"
+    "single",
+    "shadow"
   ],
   "width": 1600,
   "height": 1200,
@@ -20,7 +21,12 @@
       "zIndex": 1,
       "hero": 1,
       "shadow": {
-        "preset": "none"
+        "preset": "lg",
+        "blur": 64.0,
+        "offsetX": 0.0,
+        "offsetY": 56,
+        "opacity": 0.113,
+        "color": "#000000"
       }
     }
   ]

@@ -3,7 +3,8 @@
   "name": "Desktop 003",
   "category": "desktop",
   "tags": [
-    "single"
+    "single",
+    "shadow"
   ],
   "width": 1600,
   "height": 1200,
@@ -20,7 +21,12 @@
       "zIndex": 1,
       "hero": 1,
       "shadow": {
-        "preset": "none"
+        "preset": "md",
+        "blur": 42.0,
+        "offsetX": 0.0,
+        "offsetY": 81,
+        "opacity": 0.071,
+        "color": "#000000"
       }
     }
   ]
