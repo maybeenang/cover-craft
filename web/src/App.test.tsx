@@ -629,4 +629,78 @@ describe('CoverCraft Studio App', () => {
     expect(await screen.findByText(/delete denied/i)).toBeInTheDocument();
     expect(screen.getByText('Existing Preset')).toBeInTheDocument();
   });
+
+  it('infers custom preset for saved scenes with width/height and edits custom dimensions smoothly', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/presets' && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            presets: [
+              {
+                id: 'preset-custom-implicit',
+                name: 'Implicit Custom 800x600',
+                createdAt: '2026-12-02T12:00:00Z',
+                updatedAt: '2026-12-02T12:00:00Z',
+                scene: {
+                  templateId: 'desktop_001',
+                  width: 800,
+                  height: 600,
+                },
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return defaultFetch(input, init);
+    });
+
+    render(<App />);
+    await screen.findByText('Desktop 001');
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Export$/i }));
+
+    // (a) Saved preset omitting `preset` with { width: 800, height: 600 } displays `custom` and loads custom inputs.
+    const presetButton = await screen.findByRole('button', { name: /^Implicit Custom 800x600/i });
+    expect(presetButton).toHaveTextContent('desktop_001 · custom');
+    fireEvent.click(presetButton);
+
+    const presetSelect = screen.getByLabelText(/Canvas preset/i) as HTMLSelectElement;
+    expect(presetSelect.value).toBe('custom');
+
+    const widthInput = screen.getByLabelText(/Width \(px\)/i) as HTMLInputElement;
+    const heightInput = screen.getByLabelText(/Height \(px\)/i) as HTMLInputElement;
+    expect(widthInput).toHaveValue(800);
+    expect(heightInput).toHaveValue(600);
+
+    // (b) Clearing and typing 1280 commits 1280 cleanly without snapping back to 1600.
+    fireEvent.change(widthInput, { target: { value: '' } });
+    expect(widthInput.value).toBe('');
+
+    fireEvent.change(widthInput, { target: { value: '1' } });
+    expect(widthInput.value).toBe('1');
+
+    fireEvent.change(widthInput, { target: { value: '1280' } });
+    expect(widthInput).toHaveValue(1280);
+
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.width).toBe(1280);
+      expect(lastBody.height).toBe(600);
+    });
+
+    // Invalid draft (< 64) stays editable while typing, then reverts to last committed value on blur.
+    fireEvent.change(widthInput, { target: { value: '32' } });
+    expect(widthInput.value).toBe('32');
+    fireEvent.blur(widthInput);
+    expect(widthInput).toHaveValue(1280);
+
+    // Pressing Enter normalizes and commits valid custom height.
+    fireEvent.change(heightInput, { target: { value: '0720' } });
+    fireEvent.keyDown(heightInput, { key: 'Enter' });
+    expect(heightInput).toHaveValue(720);
+  });
 });

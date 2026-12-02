@@ -298,6 +298,12 @@ func TestAPI_UploadPreviewRenderAndTraversalGuard(t *testing.T) {
 	if ct := prevRec.Header().Get("Content-Type"); !strings.Contains(ct, "image/svg+xml") {
 		t.Fatalf("preview Content-Type = %q, want image/svg+xml", ct)
 	}
+	if csp := prevRec.Header().Get("Content-Security-Policy"); csp != "sandbox" {
+		t.Fatalf("preview Content-Security-Policy = %q, want sandbox", csp)
+	}
+	if nosniff := prevRec.Header().Get("X-Content-Type-Options"); nosniff != "nosniff" {
+		t.Fatalf("preview X-Content-Type-Options = %q, want nosniff", nosniff)
+	}
 	if !strings.Contains(prevRec.Body.String(), "<svg") || !strings.Contains(prevRec.Body.String(), "Preview Test") {
 		t.Fatalf("preview response missing expected SVG markup")
 	}

@@ -93,8 +93,14 @@ export function createDefaultScene(templateId = 'desktop_001'): SceneConfig {
   };
 }
 
+export function resolveCanvasPreset(
+  scene: Pick<SceneConfig, 'preset' | 'width' | 'height'>,
+): CanvasPreset {
+  return scene.preset || (scene.width || scene.height ? 'custom' : 'dribbble');
+}
+
 export function resolveCanvasDimensions(scene: SceneConfig): { width: number; height: number } {
-  const preset = scene.preset || (scene.width || scene.height ? 'custom' : 'dribbble');
+  const preset = resolveCanvasPreset(scene);
   const scale = scene.scale && scene.scale > 0 ? scene.scale : 1;
 
   let baseW = 1600;

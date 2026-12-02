@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   Download,
@@ -33,6 +33,7 @@ import {
   CURATED_SOLIDS,
   FONT_OPTIONS,
   resolveCanvasDimensions,
+  resolveCanvasPreset,
   resolveSceneSlots,
 } from '../utils/sceneDefaults';
 
@@ -69,6 +70,60 @@ export interface InspectorPanelProps {
   onSavePreset: (name: string) => Promise<boolean | void>;
   onLoadPreset: (preset: Preset) => void;
   onDeletePreset: (id: string) => Promise<boolean | void>;
+}
+
+function parseDimensionDraft(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  if (!Number.isInteger(n) || n < 64 || n > 8192) return null;
+  return n;
+}
+
+function useDimensionDraft(
+  value: number | undefined,
+  fallback: number,
+  presetKey: CanvasPreset,
+  onCommit: (next: number) => void,
+) {
+  const committed = value && value > 0 ? value : fallback;
+  const [draft, setDraft] = useState<string>(() => String(committed));
+
+  useEffect(() => {
+    setDraft((prev) =>
+      parseDimensionDraft(prev) === committed ? prev : String(committed),
+    );
+  }, [committed, presetKey]);
+
+  const onChange = (raw: string) => {
+    setDraft(raw);
+    const parsed = parseDimensionDraft(raw);
+    if (parsed !== null) {
+      onCommit(parsed);
+    }
+  };
+
+  const onBlur = () => {
+    const parsed = parseDimensionDraft(draft);
+    if (parsed !== null) {
+      setDraft(String(parsed));
+      onCommit(parsed);
+    } else {
+      setDraft(String(committed));
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const parsed = parseDimensionDraft(draft);
+      if (parsed !== null) {
+        setDraft(String(parsed));
+        onCommit(parsed);
+      }
+    }
+  };
+
+  return { draft, onChange, onBlur, onKeyDown };
 }
 
 function assetPreviewSrc(source: string): string | null {
@@ -139,7 +194,32 @@ export function InspectorPanel({
   const bgType = bg.type || 'solid';
   const frame: FrameConfig = scene.frame || {};
   const overlay: OverlayConfig = scene.overlay || {};
+  const effectivePreset = resolveCanvasPreset(scene);
   const dims = resolveCanvasDimensions(scene);
+
+  const commitCustomDimension = (patch: { width?: number; height?: number }) => {
+    onUpdateScene((prev) => {
+      const nextPreset = prev.preset || 'custom';
+      const nextWidth = patch.width ?? (prev.width && prev.width > 0 ? prev.width : 1600);
+      const nextHeight = patch.height ?? (prev.height && prev.height > 0 ? prev.height : 1200);
+      if (prev.preset === nextPreset && prev.width === nextWidth && prev.height === nextHeight) {
+        return prev;
+      }
+      return {
+        ...prev,
+        preset: nextPreset,
+        width: nextWidth,
+        height: nextHeight,
+      };
+    });
+  };
+
+  const widthDraft = useDimensionDraft(scene.width, 1600, effectivePreset, (nextWidth) =>
+    commitCustomDimension({ width: nextWidth }),
+  );
+  const heightDraft = useDimensionDraft(scene.height, 1200, effectivePreset, (nextHeight) =>
+    commitCustomDimension({ height: nextHeight }),
+  );
 
   const primaryPaletteSource =
     activeResolvedSlot?.source ||
@@ -1478,7 +1558,7 @@ export function InspectorPanel({
                 <select
                   id="canvas-preset-select"
                   aria-label="Canvas preset"
-                  value={scene.preset || 'dribbble'}
+                  value={effectivePreset}
                   onChange={(e) => {
                     const preset = e.target.value as CanvasPreset;
                     const found = CANVAS_PRESETS.find((p) => p.id === preset);
@@ -1499,7 +1579,7 @@ export function InspectorPanel({
                 </select>
               </div>
 
-              {(scene.preset || 'dribbble') === 'custom' && (
+              {effectivePreset === 'custom' && (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1 block">
                     <span className="text-[11px] text-[var(--ink-11)]">Width (px)</span>
@@ -1507,10 +1587,10 @@ export function InspectorPanel({
                       type="number"
                       min={64}
                       max={8192}
-                      value={scene.width || 1600}
-                      onChange={(e) =>
-                        onUpdateScene((prev) => ({ ...prev, width: Number(e.target.value) }))
-                      }
+                      value={widthDraft.draft}
+                      onChange={(e) => widthDraft.onChange(e.target.value)}
+                      onBlur={widthDraft.onBlur}
+                      onKeyDown={widthDraft.onKeyDown}
                       className="tactile-well w-full h-8 px-2.5 rounded-[6px] text-[12px] font-mono"
                     />
                   </label>
@@ -1520,10 +1600,10 @@ export function InspectorPanel({
                       type="number"
                       min={64}
                       max={8192}
-                      value={scene.height || 1200}
-                      onChange={(e) =>
-                        onUpdateScene((prev) => ({ ...prev, height: Number(e.target.value) }))
-                      }
+                      value={heightDraft.draft}
+                      onChange={(e) => heightDraft.onChange(e.target.value)}
+                      onBlur={heightDraft.onBlur}
+                      onKeyDown={heightDraft.onKeyDown}
                       className="tactile-well w-full h-8 px-2.5 rounded-[6px] text-[12px] font-mono"
                     />
                   </label>
@@ -1660,7 +1740,7 @@ export function InspectorPanel({
                           {p.name}
                         </div>
                         <div className="text-[10.5px] font-mono text-[var(--ink-10)] truncate">
-                          {p.scene.templateId} · {p.scene.preset || 'dribbble'}
+                          {p.scene.templateId} · {resolveCanvasPreset(p.scene)}
                         </div>
                       </button>
                       <button

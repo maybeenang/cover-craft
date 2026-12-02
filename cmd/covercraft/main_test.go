@@ -95,6 +95,33 @@ func TestRun_Templates(t *testing.T) {
 	if code, _, _ := runCLI("templates", "extra-arg"); code == 0 {
 		t.Fatal("expected non-zero exit code for positional arg")
 	}
+
+	// Absent <data>/templates stays non-fatal.
+	emptyDataDir := t.TempDir()
+	if code, stdout, stderr := runCLI("templates", "--data", emptyDataDir); code != 0 || !strings.Contains(stdout, "desktop_001") {
+		t.Fatalf("templates with absent <data>/templates should succeed, got code=%d stderr=%q", code, stderr)
+	}
+
+	// Explicit --templates or TEMPLATES_DIR pointing to nonexistent path or regular file must exit non-zero.
+	missingTmplDir := filepath.Join(t.TempDir(), "nonexistent")
+	tmplFile := filepath.Join(t.TempDir(), "not-a-dir.json")
+	if err := os.WriteFile(tmplFile, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"templates", "--templates", "/nonexistent"},
+		{"templates", "--templates", missingTmplDir},
+		{"templates", "--templates", tmplFile},
+	} {
+		if code, _, stderr := runCLI(args...); code == 0 || !strings.Contains(stderr, "templates") {
+			t.Errorf("expected non-zero exit with templates error for %v, got code=%d stderr=%q", args, code, stderr)
+		}
+	}
+
+	t.Setenv("TEMPLATES_DIR", missingTmplDir)
+	if code, _, stderr := runCLI("templates"); code == 0 || !strings.Contains(stderr, "templates") {
+		t.Fatalf("expected non-zero exit when TEMPLATES_DIR is nonexistent, got code=%d stderr=%q", code, stderr)
+	}
 }
 
 func TestRun_Render_ConfigOverridesAndFormats(t *testing.T) {
@@ -319,5 +346,22 @@ func TestRun_MCPAndServe_ValidationErrors(t *testing.T) {
 	}
 	if code, _, _ := runCLI("serve", "extra-arg"); code == 0 {
 		t.Fatal("expected non-zero exit code for positional arg in serve")
+	}
+	missingTmplDir := filepath.Join(t.TempDir(), "nonexistent")
+	tmplFile := filepath.Join(t.TempDir(), "not-a-dir.json")
+	if err := os.WriteFile(tmplFile, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"serve", "--templates", "/nonexistent", "--data", t.TempDir()},
+		{"serve", "--templates", tmplFile, "--data", t.TempDir()},
+		{"mcp", "--templates", missingTmplDir, "--data", t.TempDir()},
+		{"mcp", "--templates", tmplFile, "--data", t.TempDir()},
+		{"render", "--template", "desktop_001", "--templates", missingTmplDir, "--output", filepath.Join(t.TempDir(), "out.png")},
+		{"render", "--template", "desktop_001", "--templates", tmplFile, "--output", filepath.Join(t.TempDir(), "out.png")},
+	} {
+		if code, _, _ := runCLI(args...); code == 0 {
+			t.Errorf("expected non-zero exit code for %v", args)
+		}
 	}
 }

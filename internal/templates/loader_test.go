@@ -3,6 +3,7 @@ package templates
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -169,5 +170,13 @@ func TestRegistryCustomDirOverrideAndMissingDir(t *testing.T) {
 	}
 	if _, err := NewRegistry(badDir); err == nil {
 		t.Fatalf("expected error for invalid custom template JSON")
+	}
+
+	notADir := filepath.Join(t.TempDir(), "not-a-dir.json")
+	if err := os.WriteFile(notADir, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewRegistry(notADir); err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Fatalf("expected not-a-directory error for file customDir, got: %v", err)
 	}
 }

@@ -531,11 +531,17 @@ func envOrDefault(key, fallback string) string {
 }
 
 func loadRegistry(explicitDir, fallbackDir string) (*templates.Registry, error) {
-	dir := strings.TrimSpace(explicitDir)
-	if dir == "" {
-		dir = strings.TrimSpace(fallbackDir)
+	if dir := strings.TrimSpace(explicitDir); dir != "" {
+		info, err := os.Stat(dir)
+		if err != nil {
+			return nil, fmt.Errorf("templates directory %q: %w", dir, err)
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("templates path %q is not a directory", dir)
+		}
+		return templates.NewRegistry(dir)
 	}
-	return templates.NewRegistry(dir)
+	return templates.NewRegistry(strings.TrimSpace(fallbackDir))
 }
 
 func existingTemplatesDir(dataDir string, store *storage.Store) string {

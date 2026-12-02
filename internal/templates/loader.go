@@ -55,14 +55,17 @@ func NewRegistry(customDir string) (*Registry, error) {
 		return nil, err
 	}
 
-	if strings.TrimSpace(customDir) != "" {
-		info, statErr := os.Stat(customDir)
+	if dir := strings.TrimSpace(customDir); dir != "" {
+		info, statErr := os.Stat(dir)
 		if statErr != nil {
 			if !os.IsNotExist(statErr) {
-				return nil, fmt.Errorf("stat custom templates dir %q: %w", customDir, statErr)
+				return nil, fmt.Errorf("stat custom templates dir %q: %w", dir, statErr)
 			}
-		} else if info.IsDir() {
-			err = filepath.WalkDir(customDir, func(path string, d fs.DirEntry, walkErr error) error {
+		} else {
+			if !info.IsDir() {
+				return nil, fmt.Errorf("custom templates path %q is not a directory", dir)
+			}
+			err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
 				if walkErr != nil {
 					return walkErr
 				}

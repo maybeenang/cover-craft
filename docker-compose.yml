@@ -14,6 +14,6 @@ services:
     profiles:
       - browser
     environment:
-      MAX_CONCURRENT_SESSIONS: "4"
+      CONCURRENT: "4"
       TIMEOUT: "60000"
     restart: unless-stopped
