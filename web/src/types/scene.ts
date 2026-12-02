@@ -60,7 +60,19 @@ export type AutoFillMode = 'cycle' | 'blank';
 export type BackgroundType = 'solid' | 'linear' | 'radial' | 'mesh' | 'image';
 export type PatternType = 'none' | 'dots' | 'grid' | 'noise';
 export type FrameType = 'none' | 'browser' | 'phone' | 'glass';
-export type ShadowPreset = '' | 'none' | 'sm' | 'md' | 'lg' | 'xl';
+export type ShadowPreset =
+  | ''
+  | 'none'
+  | 'xs'
+  | 'sm'
+  | 'md'
+  | 'lg'
+  | 'xl'
+  | '2xl'
+  | 'float'
+  | 'ambient'
+  | 'hard'
+  | 'custom';
 export type OverlayPosition = 'top-left' | 'top-center' | 'bottom-left' | 'bottom-center';
 export type OutputFormat = 'png' | 'jpg' | 'webp' | 'svg';
 
@@ -69,6 +81,7 @@ export interface SlotOverride {
   offsetX?: number;
   offsetY?: number;
   scale?: number;
+  imageScale?: number;
   rotation?: number;
   imageFit?: 'cover' | 'contain' | string;
   panX?: number;
@@ -94,6 +107,11 @@ export interface BackgroundConfig {
 export interface FrameConfig {
   type?: FrameType | string;
   shadow?: ShadowPreset | string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
+  shadowOpacity?: number;
+  shadowColor?: string;
   radius?: number;
   browserTitle?: string;
   browserUrl?: string;
@@ -143,6 +161,7 @@ export interface ResolvedSlot {
   hero: number;
   shadow: ShadowSpec;
   scale: number;
+  imageScale: number;
   imageFit: string;
   panX: number;
   panY: number;

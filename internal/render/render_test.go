@@ -496,3 +496,150 @@ func TestRender_PixelFidelityAndShadows(t *testing.T) {
 		t.Fatalf("hero card pixel (400,228) = (%d,%d,%d), expected blue screenshot", cR>>8, cG>>8, cB>>8)
 	}
 }
+
+func makeSplitHeightPNG(t *testing.T, w, h int, topCol, midCol, botCol color.RGBA) assets.ResolvedImage {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		c := midCol
+		if y < h/3 {
+			c = topCol
+		} else if y >= (2*h)/3 {
+			c = botCol
+		}
+		for x := 0; x < w; x++ {
+			img.Set(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("png.Encode error: %v", err)
+	}
+	return assets.ResolvedImage{
+		DataURI:  "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes()),
+		MimeType: "image/png",
+		Width:    w,
+		Height:   h,
+		Raw:      buf.Bytes(),
+	}
+}
+
+func TestRender_TallScreenshotTopAlignedAndAdjustable(t *testing.T) {
+	tmpl := schema.Template{
+		ID:     "tall_slot",
+		Width:  800,
+		Height: 800,
+		Slots: []schema.SlotSpec{
+			{ID: "slot_1", X: 200, Y: 100, Width: 400, Height: 600, Radius: 0, Opacity: 1, ZIndex: 1, Hero: 1},
+		},
+	}
+	// Tall 400x1800 screenshot: top third RED, middle third GREEN, bottom third BLUE.
+	tallShot := makeSplitHeightPNG(
+		t,
+		400,
+		1800,
+		color.RGBA{R: 220, G: 38, B: 38, A: 255},
+		color.RGBA{R: 22, G: 163, B: 74, A: 255},
+		color.RGBA{R: 37, G: 99, B: 235, A: 255},
+	)
+	resolved := map[string]assets.ResolvedImage{"asset://tall": tallShot}
+
+	// Default (PanY=0) must align top of tall image (RED) to top of slot!
+	svgTop, err := BuildSVG(schema.SceneConfig{
+		TemplateID: tmpl.ID,
+		Preset:     schema.PresetCustom,
+		Width:      800,
+		Height:     800,
+		Images:     []string{"asset://tall"},
+	}, tmpl, resolved)
+	if err != nil {
+		t.Fatalf("BuildSVG top error: %v", err)
+	}
+	outTop, err := Render(context.Background(), svgTop, 800, 800, "png", 90)
+	if err != nil {
+		t.Fatalf("Render top error: %v", err)
+	}
+	decTop, err := png.Decode(bytes.NewReader(outTop.Bytes))
+	if err != nil {
+		t.Fatalf("png.Decode top error: %v", err)
+	}
+	r, g, b, _ := decTop.At(400, 150).RGBA()
+	if r>>8 < 180 || g>>8 > 80 || b>>8 > 80 {
+		t.Fatalf("top-aligned default pixel (400,150) = (%d,%d,%d), expected RED top of tall screenshot", r>>8, g>>8, b>>8)
+	}
+
+	// PanY = -1 scrolls down to the bottom third (BLUE) of the tall screenshot!
+	svgBot, err := BuildSVG(schema.SceneConfig{
+		TemplateID: tmpl.ID,
+		Preset:     schema.PresetCustom,
+		Width:      800,
+		Height:     800,
+		Images:     []string{"asset://tall"},
+		Slots: map[string]schema.SlotOverride{
+			"slot_1": {PanY: -1.0, ImageScale: 1.25},
+		},
+	}, tmpl, resolved)
+	if err != nil {
+		t.Fatalf("BuildSVG bottom error: %v", err)
+	}
+	outBot, err := Render(context.Background(), svgBot, 800, 800, "png", 90)
+	if err != nil {
+		t.Fatalf("Render bottom error: %v", err)
+	}
+	decBot, err := png.Decode(bytes.NewReader(outBot.Bytes))
+	if err != nil {
+		t.Fatalf("png.Decode bottom error: %v", err)
+	}
+	br, bg, bb, _ := decBot.At(400, 650).RGBA()
+	if bb>>8 < 180 || br>>8 > 80 || bg>>8 > 120 {
+		t.Fatalf("bottom-panned pixel (400,650) = (%d,%d,%d), expected BLUE bottom of tall screenshot", br>>8, bg>>8, bb>>8)
+	}
+}
+
+func TestBuildSVG_ShadowPresetsAndCustomValues(t *testing.T) {
+	tmpl := loadRegistryTemplate(t, "desktop_001")
+	presets := []string{"xs", "sm", "md", "lg", "xl", "2xl", "float", "ambient", "hard"}
+	for _, p := range presets {
+		svg, err := BuildSVG(schema.SceneConfig{
+			TemplateID: tmpl.ID,
+			AutoFill:   "blank",
+			Frame:      schema.FrameConfig{Shadow: p},
+		}, tmpl, nil)
+		if err != nil {
+			t.Fatalf("BuildSVG shadow preset %q failed: %v", p, err)
+		}
+		if p == "hard" {
+			if strings.Contains(svg, "<feGaussianBlur") {
+				t.Fatalf("hard shadow preset should render crisp offset rect without Gaussian blur")
+			}
+			if !strings.Contains(svg, `translate(12,12)`) {
+				t.Fatalf("hard shadow preset missing crisp offset translate(12,12)")
+			}
+		} else if !strings.Contains(svg, "<feGaussianBlur") {
+			t.Fatalf("shadow preset %q missing Gaussian blur filter", p)
+		}
+	}
+
+	offX := -18.0
+	offY := 34.0
+	customSVG, err := BuildSVG(schema.SceneConfig{
+		TemplateID: tmpl.ID,
+		AutoFill:   "blank",
+		Frame: schema.FrameConfig{
+			Shadow:        "custom",
+			ShadowBlur:    88,
+			ShadowOffsetX: &offX,
+			ShadowOffsetY: &offY,
+			ShadowOpacity: 0.42,
+			ShadowColor:   "#4F46E5",
+		},
+	}, tmpl, nil)
+	if err != nil {
+		t.Fatalf("BuildSVG custom shadow failed: %v", err)
+	}
+	for _, want := range []string{`translate(-18,34)`, `fill="#4F46E5"`, `fill-opacity="0.42"`} {
+		if !strings.Contains(customSVG, want) {
+			t.Fatalf("custom shadow SVG missing %q", want)
+		}
+	}
+}

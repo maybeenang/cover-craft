@@ -334,20 +334,24 @@ func renderSlot(
 	// Render drop shadow first in world-offset space so offsetY always casts downward.
 	sh := resolveShadow(slot.Shadow)
 	if sh.active && opacity > 0 {
-		filterID := fmt.Sprintf("slot-shadow-%d", idx)
-		stdDev := math.Max(0.5, sh.blur*0.5)
-		pad := stdDev*3.0 + 16.0
-		defs.WriteString(fmt.Sprintf(
-			`    <filter id="%s" filterUnits="userSpaceOnUse" x="%s" y="%s" width="%s" height="%s"><feGaussianBlur stdDeviation="%s"/></filter>`+"\n",
-			filterID, fmtNum(-pad), fmtNum(-pad), fmtNum(w+2*pad), fmtNum(h+2*pad), fmtNum(stdDev),
-		))
 		shColor := parseSafeColor(sh.color, "#000000")
 		shOpacity := clamp(sh.opacity*opacity*shColor.opacity, 0, 1)
+		filterAttr := ""
+		if sh.blur > 0 {
+			filterID := fmt.Sprintf("slot-shadow-%d", idx)
+			stdDev := math.Max(0.5, sh.blur*0.5)
+			pad := stdDev*3.0 + 16.0
+			defs.WriteString(fmt.Sprintf(
+				`    <filter id="%s" filterUnits="userSpaceOnUse" x="%s" y="%s" width="%s" height="%s"><feGaussianBlur stdDeviation="%s"/></filter>`+"\n",
+				filterID, fmtNum(-pad), fmtNum(-pad), fmtNum(w+2*pad), fmtNum(h+2*pad), fmtNum(stdDev),
+			))
+			filterAttr = fmt.Sprintf(` filter="url(#%s)"`, filterID)
+		}
 		body.WriteString(fmt.Sprintf(
-			`    <g transform="translate(%s,%s)"><g transform="%s"><rect x="0" y="0" width="%s" height="%s" rx="%s" ry="%s" fill="%s" fill-opacity="%s" filter="url(#%s)"/></g></g>`+"\n",
+			`    <g transform="translate(%s,%s)"><g transform="%s"><rect x="0" y="0" width="%s" height="%s" rx="%s" ry="%s" fill="%s" fill-opacity="%s"%s/></g></g>`+"\n",
 			fmtNum(sh.offsetX), fmtNum(sh.offsetY), cardTransform,
 			fmtNum(w), fmtNum(h), fmtNum(r), fmtNum(r),
-			xmlEscape(shColor.svg), fmtNum(shOpacity), filterID,
+			xmlEscape(shColor.svg), fmtNum(shOpacity), filterAttr,
 		))
 	}
 
@@ -633,7 +637,7 @@ func renderCardContent(
 	if hasImg {
 		dataURI, _ := sanitizeDataURI(img)
 		fit := strings.ToLower(strings.TrimSpace(slot.ImageFit))
-		par := "xMidYMid slice"
+		par := "xMidYMin slice"
 		if fit == "contain" {
 			par = "xMidYMid meet"
 		}
@@ -644,26 +648,48 @@ func renderCardContent(
 			boxRatio := bw / bh
 			panX := clamp(finiteOr(slot.PanX, 0), -1, 1)
 			panY := clamp(finiteOr(slot.PanY, 0), -1, 1)
+			imgScale := finitePositive(slot.ImageScale, 1)
+			imgScale = clamp(imgScale, 0.25, 5.0)
 
+			var baseW, baseH float64
 			if fit == "contain" {
 				if imgRatio > boxRatio {
-					drawW = bw
-					drawH = bw / imgRatio
+					baseW = bw
+					baseH = bw / imgRatio
 				} else {
-					drawH = bh
-					drawW = bh * imgRatio
+					baseH = bh
+					baseW = bh * imgRatio
 				}
 			} else {
 				if imgRatio > boxRatio {
-					drawH = bh
-					drawW = bh * imgRatio
+					baseH = bh
+					baseW = bh * imgRatio
 				} else {
-					drawW = bw
-					drawH = bw / imgRatio
+					baseW = bw
+					baseH = bw / imgRatio
 				}
 			}
-			drawX = bx + (bw-drawW)*0.5 + panX*(bw-drawW)*0.5
-			drawY = by + (bh-drawH)*0.5 + panY*(bh-drawH)*0.5
+			drawW = baseW * imgScale
+			drawH = baseH * imgScale
+
+			if drawW > bw {
+				drawX = bx + (bw-drawW)*0.5 + panX*(drawW-bw)*0.5
+			} else {
+				drawX = bx + (bw-drawW)*0.5 + panX*math.Max((bw-drawW)*0.5, bw*0.25)
+			}
+
+			if fit == "contain" && drawH <= bh {
+				drawY = by + (bh-drawH)*0.5 + panY*math.Max((bh-drawH)*0.5, bh*0.25)
+			} else {
+				// Top-align tall/cover screenshots by default (panY == 0), while panY < 0
+				// scrolls smoothly down to the bottom edge and panY > 0 shifts downward.
+				overflowY := math.Max(0, drawH-bh)
+				if panY < 0 {
+					drawY = by + panY*math.Max(overflowY, bh*0.25)
+				} else {
+					drawY = by + panY*(bh*0.35)
+				}
+			}
 		}
 
 		body.WriteString(fmt.Sprintf(
@@ -855,8 +881,11 @@ func resolveShadow(spec schema.ShadowSpec) resolvedShadow {
 		return resolvedShadow{}
 	}
 
-	var defBlur, defOffY, defOpacity float64
+	var defBlur, defOffX, defOffY, defOpacity float64
+	hasPreset := true
 	switch preset {
+	case "xs":
+		defBlur, defOffY, defOpacity = 12, 4, 0.06
 	case "sm":
 		defBlur, defOffY, defOpacity = 24, 8, 0.08
 	case "md":
@@ -865,6 +894,18 @@ func resolveShadow(spec schema.ShadowSpec) resolvedShadow {
 		defBlur, defOffY, defOpacity = 64, 24, 0.16
 	case "xl":
 		defBlur, defOffY, defOpacity = 84, 32, 0.22
+	case "2xl":
+		defBlur, defOffY, defOpacity = 116, 44, 0.28
+	case "float":
+		defBlur, defOffY, defOpacity = 92, 64, 0.20
+	case "ambient":
+		defBlur, defOffY, defOpacity = 76, 0, 0.18
+	case "hard":
+		defBlur, defOffX, defOffY, defOpacity = 0, 12, 12, 0.28
+	case "custom":
+		defBlur, defOffY, defOpacity = 48, 16, 0.16
+	default:
+		hasPreset = false
 	}
 
 	blur := finiteOr(spec.Blur, 0)
@@ -872,16 +913,19 @@ func resolveShadow(spec schema.ShadowSpec) resolvedShadow {
 	offY := finiteOr(spec.OffsetY, 0)
 	opacity := finiteOr(spec.Opacity, 0)
 
-	if blur <= 0 {
+	if blur <= 0 && preset != "hard" && !(preset == "custom" && (offX != 0 || offY != 0) && opacity > 0) {
 		blur = defBlur
 	}
-	if offY == 0 && spec.OffsetX == 0 && preset != "" {
+	if offX == 0 && preset == "hard" {
+		offX = defOffX
+	}
+	if offY == 0 && (spec.OffsetX == 0 || preset == "hard") && hasPreset && preset != "ambient" {
 		offY = defOffY
 	}
 	if opacity <= 0 {
 		opacity = defOpacity
 	}
-	if opacity <= 0 && blur <= 0 {
+	if opacity <= 0 && blur <= 0 && offX == 0 && offY == 0 {
 		return resolvedShadow{}
 	}
 	if opacity <= 0 {

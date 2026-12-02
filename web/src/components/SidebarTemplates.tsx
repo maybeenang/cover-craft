@@ -215,6 +215,7 @@ export function SidebarTemplates({
                 <button
                   key={t.id}
                   type="button"
+                  data-template-card="true"
                   onClick={() => onSelectTemplate(t)}
                   aria-pressed={selected}
                   className={`group text-left rounded-[8px] p-1.5 transition-all cursor-pointer bg-[var(--surface-top)] ${

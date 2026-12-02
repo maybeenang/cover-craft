@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Globe, Layers } from 'lucide-react';
+import { Download, Globe, Layers, RotateCcw } from 'lucide-react';
 import {
   deletePreset,
   extractPalette,
@@ -141,6 +141,20 @@ export default function App() {
       window.clearTimeout(timer);
     };
   }, [scene]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (captureOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        target.blur();
+      }
+      setSelectedSlotId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [captureOpen]);
 
   useEffect(() => {
     return () => previewAbortRef.current?.abort();
@@ -369,8 +383,26 @@ export default function App() {
     }
   };
 
+  const handleResetAll = () => {
+    setScene((prev) => ({
+      ...createDefaultScene(prev.templateId),
+      images: prev.images,
+    }));
+    setPaletteResult(null);
+    setPaletteError(null);
+    setExportStatus(null);
+  };
+
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--ink-2)] text-[var(--ink-12)]">
+    <div
+      onClick={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && !target.closest('[data-slot-hitbox],[data-keep-slot-focus],[data-template-card],[role="dialog"]')) {
+          setSelectedSlotId(null);
+        }
+      }}
+      className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--ink-2)] text-[var(--ink-12)]"
+    >
       <header className="h-[52px] shrink-0 px-4 border-b border-[var(--ink-6)] bg-[var(--surface-top)] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-7 h-7 rounded-[7px] bg-[var(--ink-12)] text-[var(--ink-1)] flex items-center justify-center shadow-xs shrink-0">
@@ -389,7 +421,16 @@ export default function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div data-keep-slot-focus="true" className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetAll}
+            title="Reset edited parameters to default"
+            className="tactile-btn h-8 px-2.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset All
+          </button>
           <button
             type="button"
             onClick={() => setCaptureOpen(true)}

@@ -168,6 +168,7 @@ export function resolveSceneSlots(
     const ov = overrides[spec.id] || {};
     const visible = ov.visible !== undefined ? ov.visible : true;
     const scale = ov.scale && ov.scale > 0 ? ov.scale : 1;
+    const imageScale = ov.imageScale && ov.imageScale > 0 ? ov.imageScale : 1;
     let radius = spec.radius;
     if (scene.frame?.radius && scene.frame.radius > 0) radius = scene.frame.radius;
     if (ov.radius && ov.radius > 0) radius = ov.radius;
@@ -191,6 +192,7 @@ export function resolveSceneSlots(
         hero: spec.hero,
         shadow: spec.shadow,
         scale,
+        imageScale,
         imageFit,
         panX: ov.panX || 0,
         panY: ov.panY || 0,

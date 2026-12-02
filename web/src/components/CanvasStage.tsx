@@ -12,7 +12,7 @@ export interface CanvasStageProps {
   previewLoading: boolean;
   previewError: string | null;
   selectedSlotId: string | null;
-  onSelectSlot: (slotId: string) => void;
+  onSelectSlot: (slotId: string | null) => void;
   onSlotOffsetChange: (slotId: string, offsetX: number, offsetY: number) => void;
   onUploadImageFiles: (files: File[], targetSlotId?: string) => void | Promise<void>;
 }
@@ -239,7 +239,11 @@ export function CanvasStage({
       onDrop={handleStageDrop}
       className="flex-1 min-w-0 h-full relative studio-mat flex flex-col overflow-hidden"
     >
-      <div ref={viewportRef} className="flex-1 overflow-auto flex">
+      <div
+        ref={viewportRef}
+        onClick={() => onSelectSlot(null)}
+        className="flex-1 overflow-auto flex"
+      >
         <div className="m-auto p-6 shrink-0">
           <div
             ref={stageRef}
@@ -283,6 +287,7 @@ export function CanvasStage({
                 <button
                   key={slot.id}
                   type="button"
+                  data-slot-hitbox="true"
                   aria-label={`Select slot ${slot.id}`}
                   aria-pressed={isSelected}
                   onClick={(e) => {
@@ -366,7 +371,16 @@ export function CanvasStage({
           )}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div data-keep-slot-focus="true" className="pointer-events-auto flex items-center gap-2">
+          {selectedSlotId && (
+            <button
+              type="button"
+              onClick={() => onSelectSlot(null)}
+              className="tactile-btn h-8 px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            >
+              Unfocus {selectedSlotId}
+            </button>
+          )}
           {selectedSlotId && hasOffset && (
             <button
               type="button"

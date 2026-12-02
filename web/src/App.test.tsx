@@ -703,4 +703,73 @@ describe('CoverCraft Studio App', () => {
     fireEvent.keyDown(heightInput, { key: 'Enter' });
     expect(heightInput).toHaveValue(720);
   });
+
+  it('unfocuses selected slot on outside click or Escape, adjusts image zoom/pan, resets params, and supports custom shadows', async () => {
+    render(<App />);
+
+    const slotBtn = await screen.findByRole('button', { name: /Select slot slot_1/i });
+    expect(slotBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Clicking outside slot hitbox on the canvas stage unfocuses slot_1 (removes purple ring).
+    const stageFrame = screen.getByTestId('canvas-stage-frame');
+    fireEvent.click(stageFrame);
+    expect(slotBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Re-focus slot_1, then adjust Image Zoom and 4-way Pan.
+    fireEvent.click(slotBtn);
+    expect(slotBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.change(screen.getByLabelText(/Image zoom/i), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Pan image up/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pan image right/i }));
+
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.slots?.slot_1?.imageScale).toBe(1.5);
+      expect(lastBody.slots?.slot_1?.panY).toBe(-0.15);
+      expect(lastBody.slots?.slot_1?.panX).toBe(0.15);
+    });
+
+    // Reset Image restores imageScale/panX/panY.
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Image$/i }));
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.slots?.slot_1?.imageScale).toBeUndefined();
+      expect(lastBody.slots?.slot_1?.panY).toBeUndefined();
+    });
+
+    // Escape also unfocuses active slot.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(slotBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Switch to Frame tab, pick extended shadow preset (Float) and custom shadow values.
+    fireEvent.click(screen.getByRole('tab', { name: /^Frame$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Float$/i }));
+    fireEvent.change(screen.getByLabelText(/Shadow blur/i), { target: { value: '96' } });
+    fireEvent.change(screen.getByLabelText(/Shadow offset Y/i), { target: { value: '48' } });
+    fireEvent.change(screen.getByLabelText(/Shadow opacity/i), { target: { value: '0.4' } });
+    fireEvent.change(screen.getByLabelText(/Shadow color hex/i), { target: { value: '#4F46E5' } });
+
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.frame?.shadow).toBe('float');
+      expect(lastBody.frame?.shadowBlur).toBe(96);
+      expect(lastBody.frame?.shadowOffsetY).toBe(48);
+      expect(lastBody.frame?.shadowOpacity).toBe(0.4);
+      expect(lastBody.frame?.shadowColor).toBe('#4F46E5');
+    });
+
+    // Global Reset All restores default parameters cleanly.
+    fireEvent.click(screen.getByRole('button', { name: /Reset All/i }));
+    await waitFor(() => {
+      const previewCalls = fetchMock.mock.calls.filter(([u]) => u === '/api/preview');
+      const lastBody = JSON.parse(String(previewCalls.at(-1)?.[1]?.body ?? '{}'));
+      expect(lastBody.frame?.shadow).toBe('');
+      expect(lastBody.frame?.shadowBlur).toBeUndefined();
+      expect(lastBody.background?.color).toBe('#EEEEEE');
+    });
+  });
 });

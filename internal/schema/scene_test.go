@@ -395,3 +395,52 @@ func TestCollectReferencedSources(t *testing.T) {
 		t.Fatalf("expected empty sources for empty scene, got %v", empty)
 	}
 }
+
+func TestImageScaleAndCustomShadowMerge(t *testing.T) {
+	tmpl := Template{
+		ID:     "t1",
+		Width:  1600,
+		Height: 1200,
+		Slots: []SlotSpec{
+			{ID: "slot_1", X: 100, Y: 100, Width: 400, Height: 800, Opacity: 1, ZIndex: 1, Hero: 1, Shadow: ShadowSpec{Preset: "md"}},
+		},
+	}
+
+	offX := 14.0
+	offY := 28.0
+	resolved := ResolveSlotAssignments(tmpl, SceneConfig{
+		TemplateID: "t1",
+		Frame: FrameConfig{
+			Shadow:        "custom",
+			ShadowBlur:    72,
+			ShadowOffsetX: &offX,
+			ShadowOffsetY: &offY,
+			ShadowOpacity: 0.33,
+			ShadowColor:   "#4F46E5",
+		},
+		Slots: map[string]SlotOverride{
+			"slot_1": {
+				ImageScale: 1.5,
+				PanX:       0.25,
+				PanY:       -0.5,
+			},
+		},
+	})
+
+	if len(resolved) != 1 {
+		t.Fatalf("expected 1 slot, got %d", len(resolved))
+	}
+	s := resolved[0]
+	if s.ImageScale != 1.5 {
+		t.Fatalf("ImageScale = %v, want 1.5", s.ImageScale)
+	}
+	if s.Shadow.Preset != "custom" || s.Shadow.Blur != 72 || s.Shadow.OffsetX != 14 || s.Shadow.OffsetY != 28 || s.Shadow.Opacity != 0.33 || s.Shadow.Color != "#4F46E5" {
+		t.Fatalf("unexpected merged Shadow = %+v", s.Shadow)
+	}
+
+	// Default ImageScale should normalize to 1.
+	def := ResolveSlotAssignments(tmpl, SceneConfig{TemplateID: "t1"})
+	if def[0].ImageScale != 1 {
+		t.Fatalf("default ImageScale = %v, want 1", def[0].ImageScale)
+	}
+}

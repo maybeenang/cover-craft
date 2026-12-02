@@ -1,5 +1,9 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookmarkPlus,
   Download,
   Eye,
@@ -45,7 +49,7 @@ export interface InspectorPanelProps {
   template: TemplateSummary | null;
   scene: SceneConfig;
   selectedSlotId: string | null;
-  onSelectSlot: (slotId: string) => void;
+  onSelectSlot: (slotId: string | null) => void;
   onUpdateScene: (updater: (prev: SceneConfig) => SceneConfig) => void;
   onUploadFiles: (files: File[], targetSlotId?: string) => Promise<void>;
   onUploadBgImage: (file: File) => Promise<void>;
@@ -185,10 +189,10 @@ export function InspectorPanel({
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
 
   const resolvedSlots = template ? resolveSceneSlots(template, scene) : [];
-  const activeSlotId = selectedSlotId || resolvedSlots[0]?.id || '';
-  const activeSlotSpec = template?.slots.find((s) => s.id === activeSlotId) || null;
+  const activeSlotId = selectedSlotId || '';
+  const activeSlotSpec = activeSlotId ? template?.slots.find((s) => s.id === activeSlotId) || null : null;
   const activeSlotOv: SlotOverride = (activeSlotId && scene.slots?.[activeSlotId]) || {};
-  const activeResolvedSlot = resolvedSlots.find((s) => s.id === activeSlotId) || null;
+  const activeResolvedSlot = activeSlotId ? resolvedSlots.find((s) => s.id === activeSlotId) || null : null;
 
   const bg: BackgroundConfig = scene.background || {};
   const bgType = bg.type || 'solid';
@@ -254,6 +258,17 @@ export function InspectorPanel({
     });
   };
 
+  const resetSlotImageAdjust = (slotId: string) => {
+    patchSlot(slotId, {
+      imageFit: undefined,
+      imageScale: undefined,
+      panX: undefined,
+      panY: undefined,
+    });
+  };
+
+  const clampPan = (v: number) => Math.max(-1, Math.min(1, Math.round(v * 100) / 100));
+
   const patchBg = (patch: Partial<BackgroundConfig>) => {
     onUpdateScene((prev) => ({
       ...prev,
@@ -261,6 +276,13 @@ export function InspectorPanel({
         ...(prev.background || {}),
         ...patch,
       },
+    }));
+  };
+
+  const resetBg = () => {
+    onUpdateScene((prev) => ({
+      ...prev,
+      background: { type: 'solid', color: '#EEEEEE', pattern: 'none' },
     }));
   };
 
@@ -274,6 +296,24 @@ export function InspectorPanel({
     }));
   };
 
+  const resetShadow = () => {
+    patchFrame({
+      shadow: '',
+      shadowBlur: undefined,
+      shadowOffsetX: undefined,
+      shadowOffsetY: undefined,
+      shadowOpacity: undefined,
+      shadowColor: undefined,
+    });
+  };
+
+  const resetFrame = () => {
+    onUpdateScene((prev) => ({
+      ...prev,
+      frame: { type: 'none', shadow: '' },
+    }));
+  };
+
   const patchOverlay = (patch: Partial<OverlayConfig>) => {
     onUpdateScene((prev) => ({
       ...prev,
@@ -282,6 +322,165 @@ export function InspectorPanel({
         ...patch,
       },
     }));
+  };
+
+  const resetOverlay = () => {
+    onUpdateScene((prev) => ({
+      ...prev,
+      overlay: { position: 'top-left', fontFamily: 'Plus Jakarta Sans' },
+    }));
+  };
+
+  const renderImageAdjustControls = (slotId: string, ov: SlotOverride) => {
+    const imgScale = ov.imageScale && ov.imageScale > 0 ? ov.imageScale : 1;
+    const panX = ov.panX || 0;
+    const panY = ov.panY || 0;
+    const fit = ov.imageFit || 'cover';
+
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11.5px] font-medium text-[var(--ink-12)]">
+            Image Crop &amp; Pan ({slotId})
+          </span>
+          <button
+            type="button"
+            onClick={() => resetSlotImageAdjust(slotId)}
+            className="tactile-btn h-6 px-2 rounded-[5px] text-[10.5px] inline-flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw className="w-2.5 h-2.5" />
+            Reset Image
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <span className="text-[11.5px] text-[var(--ink-11)]">Image Fit</span>
+          <div className="inline-flex p-0.5 rounded-[6px] bg-[var(--ink-3)]">
+            {(['cover', 'contain'] as const).map((mode) => {
+              const active = fit === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => patchSlot(slotId, { imageFit: mode })}
+                  className={`h-6 px-2.5 rounded-[4px] text-[11px] font-medium capitalize cursor-pointer ${
+                    active
+                      ? 'bg-[var(--surface-top)] text-[var(--ink-12)] shadow-xs'
+                      : 'text-[var(--ink-11)]'
+                  }`}
+                >
+                  {mode}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11.5px] text-[var(--ink-11)]">
+            <span>Image Zoom</span>
+            <span className="font-mono tabular-nums">{imgScale.toFixed(2)}×</span>
+          </div>
+          <input
+            type="range"
+            aria-label="Image zoom"
+            min={0.5}
+            max={3}
+            step={0.05}
+            value={imgScale}
+            onChange={(e) => patchSlot(slotId, { imageScale: Number(e.target.value) })}
+            className="w-full accent-[var(--ink-12)]"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span className="text-[11px] text-[var(--ink-10)]">
+            Nudge Position (Default: Top)
+          </span>
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Pan image left"
+              onClick={() => patchSlot(slotId, { panX: clampPan(panX - 0.15) })}
+              className="tactile-btn w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer"
+            >
+              <ArrowLeft className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Pan image up"
+              title="Scroll down / move image up"
+              onClick={() => patchSlot(slotId, { panY: clampPan(panY - 0.15) })}
+              className="tactile-btn w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer"
+            >
+              <ArrowUp className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Reset image pan"
+              title="Reset to top-center"
+              onClick={() => patchSlot(slotId, { panX: 0, panY: 0 })}
+              className="tactile-btn h-6 px-1.5 rounded-[5px] text-[10px] font-medium cursor-pointer"
+            >
+              Top
+            </button>
+            <button
+              type="button"
+              aria-label="Pan image down"
+              title="Scroll up / move image down"
+              onClick={() => patchSlot(slotId, { panY: clampPan(panY + 0.15) })}
+              className="tactile-btn w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer"
+            >
+              <ArrowDown className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Pan image right"
+              onClick={() => patchSlot(slotId, { panX: clampPan(panX + 0.15) })}
+              className="tactile-btn w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer"
+            >
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1 block">
+            <div className="flex justify-between text-[11px] text-[var(--ink-11)]">
+              <span>Pan X</span>
+              <span className="font-mono">{panX.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Image pan X"
+              min={-1}
+              max={1}
+              step={0.05}
+              value={panX}
+              onChange={(e) => patchSlot(slotId, { panX: Number(e.target.value) })}
+              className="w-full accent-[var(--ink-12)]"
+            />
+          </label>
+          <label className="space-y-1 block">
+            <div className="flex justify-between text-[11px] text-[var(--ink-11)]">
+              <span>Pan Y</span>
+              <span className="font-mono">{panY.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Image pan Y"
+              min={-1}
+              max={1}
+              step={0.05}
+              value={panY}
+              onChange={(e) => patchSlot(slotId, { panY: Number(e.target.value) })}
+              className="w-full accent-[var(--ink-12)]"
+            />
+          </label>
+        </div>
+      </div>
+    );
   };
 
   const handleAddImageUrl = () => {
@@ -338,6 +537,7 @@ export function InspectorPanel({
   return (
     <aside
       aria-label="Inspector"
+      data-keep-slot-focus="true"
       className="w-[348px] shrink-0 h-full flex flex-col border-l border-[var(--ink-6)] bg-[var(--ink-1)]"
     >
       <div className="p-2.5 border-b border-[var(--ink-6)]">
@@ -725,13 +925,34 @@ export function InspectorPanel({
                 })}
               </div>
             </section>
+
+            {/* Quick Image Crop, Zoom & Pan */}
+            <section className="p-3 rounded-[8px] bg-[var(--ink-2)] shadow-[0_0_0_1px_rgb(33_32_28/0.07)]">
+              {activeSlotId && activeSlotSpec ? (
+                renderImageAdjustControls(activeSlotId, activeSlotOv)
+              ) : (
+                <div className="text-[11.5px] text-[var(--ink-10)]">
+                  Click any slot on the canvas or list above to focus and adjust image zoom &amp; pan.
+                </div>
+              )}
+            </section>
           </>
         )}
 
         {activeTab === 'background' && (
           <>
             <section className="space-y-2.5">
-              <span className="block text-[12.5px] font-medium text-[var(--ink-12)]">Fill Type</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="block text-[12.5px] font-medium text-[var(--ink-12)]">Fill Type</span>
+                <button
+                  type="button"
+                  onClick={resetBg}
+                  className="tactile-btn h-6 px-2 rounded-[5px] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset Backdrop
+                </button>
+              </div>
               <div className="grid grid-cols-5 gap-1 p-0.5 rounded-[7px] bg-[var(--ink-3)]">
                 {(['solid', 'linear', 'radial', 'mesh', 'image'] as const).map((t) => {
                   const active = bgType === t;
@@ -1032,7 +1253,17 @@ export function InspectorPanel({
         {activeTab === 'frame' && (
           <>
             <section className="space-y-3">
-              <span className="block text-[12.5px] font-medium text-[var(--ink-12)]">Card Chrome Frame</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="block text-[12.5px] font-medium text-[var(--ink-12)]">Card Chrome Frame</span>
+                <button
+                  type="button"
+                  onClick={resetFrame}
+                  className="tactile-btn h-6 px-2 rounded-[5px] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset Frame
+                </button>
+              </div>
               <div className="grid grid-cols-4 gap-1 p-0.5 rounded-[7px] bg-[var(--ink-3)]">
                 {(['none', 'browser', 'phone', 'glass'] as const).map((ft) => {
                   const active = (frame.type || 'none') === ft;
@@ -1116,17 +1347,33 @@ export function InspectorPanel({
                 </div>
               )}
 
-              <div className="space-y-1.5">
-                <span className="block text-[11.5px] text-[var(--ink-11)]">Shadow Depth</span>
-                <div className="grid grid-cols-6 gap-1">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="block text-[11.5px] text-[var(--ink-11)]">Shadow Preset</span>
+                  <button
+                    type="button"
+                    onClick={resetShadow}
+                    className="tactile-btn h-5 px-1.5 rounded-[4px] text-[10.5px] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    Reset Shadow
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1">
                   {(
                     [
                       { id: '', label: 'Auto' },
                       { id: 'none', label: 'Off' },
+                      { id: 'xs', label: 'XS' },
                       { id: 'sm', label: 'SM' },
                       { id: 'md', label: 'MD' },
                       { id: 'lg', label: 'LG' },
                       { id: 'xl', label: 'XL' },
+                      { id: '2xl', label: '2XL' },
+                      { id: 'float', label: 'Float' },
+                      { id: 'ambient', label: 'Ambient' },
+                      { id: 'hard', label: 'Hard' },
+                      { id: 'custom', label: 'Custom' },
                     ] as const
                   ).map((sh) => {
                     const active = (frame.shadow || '') === sh.id;
@@ -1146,6 +1393,135 @@ export function InspectorPanel({
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Custom Shadow Value Controls */}
+                <div className="p-2.5 rounded-[7px] bg-[var(--ink-2)] shadow-[0_0_0_1px_rgb(33_32_28/0.06)] space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-[var(--ink-11)]">
+                    <span>Custom Shadow Values</span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        aria-label="Shadow color picker"
+                        value={/^#[0-9a-fA-F]{6}$/.test(frame.shadowColor || '') ? frame.shadowColor : '#000000'}
+                        onChange={(e) =>
+                          patchFrame({
+                            shadow:
+                              frame.shadow && frame.shadow !== 'none' ? frame.shadow : 'custom',
+                            shadowColor: e.target.value,
+                          })
+                        }
+                        className="w-6 h-5 rounded border border-[var(--ink-6)] cursor-pointer bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Shadow color hex"
+                        value={frame.shadowColor || ''}
+                        onChange={(e) =>
+                          patchFrame({
+                            shadow:
+                              frame.shadow && frame.shadow !== 'none' ? frame.shadow : 'custom',
+                            shadowColor: e.target.value,
+                          })
+                        }
+                        placeholder="#000000"
+                        className="tactile-well w-20 h-6 px-1.5 rounded-[4px] text-[11px] font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-0.5 block">
+                      <div className="flex justify-between text-[10.5px] text-[var(--ink-11)]">
+                        <span>Blur</span>
+                        <span className="font-mono tabular-nums">{frame.shadowBlur ?? 0}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Shadow blur"
+                        min={0}
+                        max={200}
+                        step={2}
+                        value={frame.shadowBlur ?? 0}
+                        onChange={(e) =>
+                          patchFrame({
+                            shadow:
+                              frame.shadow && frame.shadow !== 'none' ? frame.shadow : 'custom',
+                            shadowBlur: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[var(--ink-12)]"
+                      />
+                    </label>
+                    <label className="space-y-0.5 block">
+                      <div className="flex justify-between text-[10.5px] text-[var(--ink-11)]">
+                        <span>Opacity</span>
+                        <span className="font-mono tabular-nums">
+                          {Math.round((frame.shadowOpacity ?? 0) * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Shadow opacity"
+                        min={0}
+                        max={1}
+                        step={0.02}
+                        value={frame.shadowOpacity ?? 0}
+                        onChange={(e) =>
+                          patchFrame({
+                            shadow:
+                              frame.shadow && frame.shadow !== 'none' ? frame.shadow : 'custom',
+                            shadowOpacity: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[var(--ink-12)]"
+                      />
+                    </label>
+                    <label className="space-y-0.5 block">
+                      <div className="flex justify-between text-[10.5px] text-[var(--ink-11)]">
+                        <span>Offset X</span>
+                        <span className="font-mono tabular-nums">{frame.shadowOffsetX ?? 0}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Shadow offset X"
+                        min={-120}
+                        max={120}
+                        step={2}
+                        value={frame.shadowOffsetX ?? 0}
+                        onChange={(e) =>
+                          patchFrame({
+                            shadow:
+                              frame.shadow && frame.shadow !== 'none' ? frame.shadow : 'custom',
+                            shadowOffsetX: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[var(--ink-12)]"
+                      />
+                    </label>
+                    <label className="space-y-0.5 block">
+                      <div className="flex justify-between text-[10.5px] text-[var(--ink-11)]">
+                        <span>Offset Y</span>
+                        <span className="font-mono tabular-nums">{frame.shadowOffsetY ?? 0}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Shadow offset Y"
+                        min={-120}
+                        max={120}
+                        step={2}
+                        value={frame.shadowOffsetY ?? 0}
+                        onChange={(e) =>
+                          patchFrame({
+                            shadow:
+                              frame.shadow && frame.shadow !== 'none' ? frame.shadow : 'custom',
+                            shadowOffsetY: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[var(--ink-12)]"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -1185,18 +1561,30 @@ export function InspectorPanel({
               </div>
 
               {resolvedSlots.length > 0 && (
-                <select
-                  aria-label="Selected slot"
-                  value={activeSlotId}
-                  onChange={(e) => onSelectSlot(e.target.value)}
-                  className="tactile-well w-full h-8 px-2.5 rounded-[6px] text-[12px] font-mono"
-                >
-                  {resolvedSlots.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.id}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="Selected slot"
+                    value={activeSlotId}
+                    onChange={(e) => onSelectSlot(e.target.value || null)}
+                    className="tactile-well flex-1 h-8 px-2.5 rounded-[6px] text-[12px] font-mono"
+                  >
+                    <option value="">Select a slot…</option>
+                    {resolvedSlots.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.id}
+                      </option>
+                    ))}
+                  </select>
+                  {activeSlotId && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectSlot(null)}
+                      className="tactile-btn h-8 px-2 rounded-[6px] text-[11px] cursor-pointer"
+                    >
+                      Unfocus
+                    </button>
+                  )}
+                </div>
               )}
 
               {activeSlotId && activeSlotSpec && (
@@ -1292,37 +1680,8 @@ export function InspectorPanel({
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="space-y-1 block">
-                      <div className="flex justify-between text-[11px] text-[var(--ink-11)]">
-                        <span>Pan X</span>
-                        <span className="font-mono">{(activeSlotOv.panX || 0).toFixed(1)}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={-1}
-                        max={1}
-                        step={0.1}
-                        value={activeSlotOv.panX || 0}
-                        onChange={(e) => patchSlot(activeSlotId, { panX: Number(e.target.value) })}
-                        className="w-full accent-[var(--ink-12)]"
-                      />
-                    </label>
-                    <label className="space-y-1 block">
-                      <div className="flex justify-between text-[11px] text-[var(--ink-11)]">
-                        <span>Pan Y</span>
-                        <span className="font-mono">{(activeSlotOv.panY || 0).toFixed(1)}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={-1}
-                        max={1}
-                        step={0.1}
-                        value={activeSlotOv.panY || 0}
-                        onChange={(e) => patchSlot(activeSlotId, { panY: Number(e.target.value) })}
-                        className="w-full accent-[var(--ink-12)]"
-                      />
-                    </label>
+                  <div className="pt-1 border-t border-[var(--ink-5)]">
+                    {renderImageAdjustControls(activeSlotId, activeSlotOv)}
                   </div>
 
                   <div className="space-y-1">
@@ -1371,6 +1730,17 @@ export function InspectorPanel({
 
         {activeTab === 'text' && (
           <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-[var(--ink-12)]">Typography &amp; Brand</span>
+              <button
+                type="button"
+                onClick={resetOverlay}
+                className="tactile-btn h-6 px-2 rounded-[5px] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Text
+              </button>
+            </div>
             <label className="space-y-1 block">
               <span className="text-[11.5px] font-medium text-[var(--ink-11)]">Badge Pill</span>
               <input
@@ -1549,12 +1919,30 @@ export function InspectorPanel({
           <>
             <section className="space-y-3">
               <div className="space-y-1">
-                <label
-                  htmlFor="canvas-preset-select"
-                  className="block text-[12.5px] font-medium text-[var(--ink-12)]"
-                >
-                  Canvas Preset
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="canvas-preset-select"
+                    className="block text-[12.5px] font-medium text-[var(--ink-12)]"
+                  >
+                    Canvas Preset
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateScene((prev) => ({
+                        ...prev,
+                        preset: 'dribbble',
+                        width: undefined,
+                        height: undefined,
+                        scale: 1,
+                      }))
+                    }
+                    className="tactile-btn h-6 px-2 rounded-[5px] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset Size
+                  </button>
+                </div>
                 <select
                   id="canvas-preset-select"
                   aria-label="Canvas preset"

@@ -82,6 +82,7 @@ type SlotOverride struct {
 	OffsetX       float64 `json:"offsetX,omitempty"`
 	OffsetY       float64 `json:"offsetY,omitempty"`
 	Scale         float64 `json:"scale,omitempty"`
+	ImageScale    float64 `json:"imageScale,omitempty"`
 	Rotation      float64 `json:"rotation,omitempty"`
 	ImageFit      string  `json:"imageFit,omitempty"`
 	PanX          float64 `json:"panX,omitempty"`
@@ -105,15 +106,20 @@ type BackgroundConfig struct {
 	PatternColor   string   `json:"patternColor,omitempty"`
 }
 
-// FrameConfig sets global card frame chrome, shadow depth, and corner radius overrides.
+// FrameConfig sets global card frame chrome, shadow depth/custom values, and corner radius overrides.
 type FrameConfig struct {
-	Type         string  `json:"type,omitempty"`
-	Shadow       string  `json:"shadow,omitempty"`
-	Radius       float64 `json:"radius,omitempty"`
-	BrowserTitle string  `json:"browserTitle,omitempty"`
-	BrowserURL   string  `json:"browserUrl,omitempty"`
-	GlassOpacity float64 `json:"glassOpacity,omitempty"`
-	BezelColor   string  `json:"bezelColor,omitempty"`
+	Type          string   `json:"type,omitempty"`
+	Shadow        string   `json:"shadow,omitempty"`
+	ShadowBlur    float64  `json:"shadowBlur,omitempty"`
+	ShadowOffsetX *float64 `json:"shadowOffsetX,omitempty"`
+	ShadowOffsetY *float64 `json:"shadowOffsetY,omitempty"`
+	ShadowOpacity float64  `json:"shadowOpacity,omitempty"`
+	ShadowColor   string   `json:"shadowColor,omitempty"`
+	Radius        float64  `json:"radius,omitempty"`
+	BrowserTitle  string   `json:"browserTitle,omitempty"`
+	BrowserURL    string   `json:"browserUrl,omitempty"`
+	GlassOpacity  float64  `json:"glassOpacity,omitempty"`
+	BezelColor    string   `json:"bezelColor,omitempty"`
 }
 
 // OverlayConfig configures optional typography and branding badges over the composition.
@@ -160,13 +166,14 @@ type ResolvedSlot struct {
 	Opacity   float64    `json:"opacity"`
 	ZIndex    int        `json:"zIndex"`
 	Hero      int        `json:"hero"`
-	Shadow    ShadowSpec `json:"shadow"`
-	Scale     float64    `json:"scale"`
-	ImageFit  string     `json:"imageFit"`
-	PanX      float64    `json:"panX"`
-	PanY      float64    `json:"panY"`
-	FrameType string     `json:"frameType"`
-	Visible   bool       `json:"visible"`
+	Shadow     ShadowSpec `json:"shadow"`
+	Scale      float64    `json:"scale"`
+	ImageScale float64    `json:"imageScale"`
+	ImageFit   string     `json:"imageFit"`
+	PanX       float64    `json:"panX"`
+	PanY       float64    `json:"panY"`
+	FrameType  string     `json:"frameType"`
+	Visible    bool       `json:"visible"`
 }
 
 // ApplyDefaults populates omitted SceneConfig fields with standard Dribbble/CoverCraft defaults.
@@ -286,6 +293,10 @@ func ResolveSlotAssignments(tmpl Template, scene SceneConfig) []ResolvedSlot {
 		if scale <= 0 {
 			scale = 1
 		}
+		imgScale := ov.ImageScale
+		if imgScale <= 0 {
+			imgScale = 1
+		}
 		radius := spec.Radius
 		if scene.Frame.Radius > 0 {
 			radius = scene.Frame.Radius
@@ -312,28 +323,54 @@ func ResolveSlotAssignments(tmpl Template, scene SceneConfig) []ResolvedSlot {
 		if scene.Frame.Shadow != "" {
 			shadow = ShadowSpec{Preset: scene.Frame.Shadow}
 		}
+		hasCustomShadow := scene.Frame.ShadowBlur > 0 ||
+			scene.Frame.ShadowOffsetX != nil ||
+			scene.Frame.ShadowOffsetY != nil ||
+			scene.Frame.ShadowOpacity > 0 ||
+			scene.Frame.ShadowColor != ""
+		if scene.Frame.Shadow != "none" && hasCustomShadow {
+			if shadow.Preset == "" {
+				shadow.Preset = "custom"
+			}
+			if scene.Frame.ShadowBlur > 0 {
+				shadow.Blur = scene.Frame.ShadowBlur
+			}
+			if scene.Frame.ShadowOffsetX != nil {
+				shadow.OffsetX = *scene.Frame.ShadowOffsetX
+			}
+			if scene.Frame.ShadowOffsetY != nil {
+				shadow.OffsetY = *scene.Frame.ShadowOffsetY
+			}
+			if scene.Frame.ShadowOpacity > 0 {
+				shadow.Opacity = scene.Frame.ShadowOpacity
+			}
+			if scene.Frame.ShadowColor != "" {
+				shadow.Color = scene.Frame.ShadowColor
+			}
+		}
 
 		items = append(items, indexedResolved{
 			origIdx: i,
 			slot: ResolvedSlot{
-				ID:        spec.ID,
-				Source:    assignedSources[i],
-				X:         spec.X + ov.OffsetX,
-				Y:         spec.Y + ov.OffsetY,
-				Width:     spec.Width,
-				Height:    spec.Height,
-				Rotation:  spec.Rotation + ov.Rotation,
-				Radius:    radius,
-				Opacity:   opacity,
-				ZIndex:    spec.ZIndex,
-				Hero:      spec.Hero,
-				Shadow:    shadow,
-				Scale:     scale,
-				ImageFit:  imageFit,
-				PanX:      ov.PanX,
-				PanY:      ov.PanY,
-				FrameType: frameType,
-				Visible:   visible,
+				ID:         spec.ID,
+				Source:     assignedSources[i],
+				X:          spec.X + ov.OffsetX,
+				Y:          spec.Y + ov.OffsetY,
+				Width:      spec.Width,
+				Height:     spec.Height,
+				Rotation:   spec.Rotation + ov.Rotation,
+				Radius:     radius,
+				Opacity:    opacity,
+				ZIndex:     spec.ZIndex,
+				Hero:       spec.Hero,
+				Shadow:     shadow,
+				Scale:      scale,
+				ImageScale: imgScale,
+				ImageFit:   imageFit,
+				PanX:       ov.PanX,
+				PanY:       ov.PanY,
+				FrameType:  frameType,
+				Visible:    visible,
 			},
 		})
 	}
