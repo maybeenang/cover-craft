@@ -196,9 +196,66 @@ internal/mcp/         mcp-go stdio & Streamable HTTP server
 web/                  Vite + React 19 + TypeScript + Tailwind v4 Studio UI
 ```
 
+## Roadmap
+
+CoverCraft is actively evolving. The roadmap is structured in dependency order so each milestone makes the next easier and safer to build. Looking to jump in? Check items labeled **`good first issue`** or **`help wanted`** in [Issues](https://github.com/maybeenang/cover-craft/issues), or pick any item below.
+
+### Phase 1: Maintainable Refactor & Battle-Tested Libraries
+
+Lay a clean, modular foundation across frontend and backend by replacing hand-rolled logic with proven, well-maintained libraries:
+
+- [ ] **Modularize Web Studio UI:** Break down `web/src/components/InspectorPanel.tsx` and `web/src/App.tsx` into small, focused feature modules (`slots`, `background`, `frames`, `overlay`, `export`). *(`help wanted`)*
+- [ ] **Adopt Proven Frontend Libraries:** Replace custom UI/state/control code with `shadcn/ui` (Radix UI primitives) for accessible controls, `zustand` for predictable state management and history, `react-colorful` for color/gradient picking, `@dnd-kit/core` for drag-and-drop media ordering, and `react-zoom-pan-pinch` for canvas viewport navigation. *(`help wanted`)*
+- [ ] **Modularize Go Engine & HTTP/CLI:** Split `internal/render/svg.go`, `internal/server/api.go`, and `cmd/covercraft/main.go` into smaller, single-purpose packages.
+- [ ] **Adopt Proven Go Libraries:** Move CLI commands to `spf13/cobra`, HTTP routing/middleware to `go-chi/chi`, and replace custom palette/resizing math in `internal/assets/palette.go` with battle-tested packages such as `disintegration/imaging` and `lucasb-eyer/go-colorful`. *(`help wanted`)*
+
+### Phase 2: Simpler UI & Better UX
+
+Make CoverCraft faster to learn and calmer to use without sacrificing power:
+
+- [ ] **Decluttered Canvas-First Layout:** Progressive disclosure with clean **Basic** controls up front and **Advanced** styling tucked neatly away. *(`help wanted`)*
+- [ ] **Contextual Inspector:** Surface slot framing tools only when a slot is focused, keeping the workspace lightweight by default.
+- [ ] **Direct Canvas Interactions:** Drag directly inside a slot to pan screenshots, click empty-slot dropzones to upload/paste immediately, and snap slots cleanly with alignment guides.
+- [ ] **Undo / Redo History:** Keyboard (`Ctrl+Z` / `Cmd+Z`) and toolbar undo/redo across layout, styling, and slot edits. *(`good first issue`)*
+
+### Phase 3: Client-First Custom Templates & Privacy-First Mode
+
+Minimize server storage burden and strengthen community trust by keeping user work on-device whenever possible:
+
+- [ ] **Client-First Persistence:** Store custom templates and presets directly in the browser (`IndexedDB` / `localStorage`) with portable JSON import/export, keeping the server lightweight.
+- [ ] **Visual Template Builder:** Author custom templates right inside Web Studio (add, move, resize, rotate, reorder `zIndex`, and set default frame/radius per slot) and export shareable JSON files. *(`help wanted`)*
+- [ ] **Stateless / Ephemeral Media Mode:** Allow Web Studio to operate without persisting uploaded screenshots on remote servers, while keeping optional `./data` persistence, CLI, and MCP workflows intact for self-hosters.
+
 ## Contributing
 
-Contributions, bug reports, and new template presets are welcome. Please open an issue or pull request against `main`, and ensure both `pnpm --dir web test` and `go test ./...` pass before submitting.
+**Contributions are always open and warmly welcome!** Whether you want to simplify the UI, swap in a cleaner library, contribute new cover templates, report a bug, or improve docs, your help is appreciated. Small fixes and direct pull requests are welcome, even without opening an issue first.
+
+### Ways to Contribute
+
+- **Code & Refactors:** Help split large components/packages, adopt the roadmap libraries, add tests, or fix edge cases.
+- **UI / UX Design:** Propose cleaner Studio workflows, keyboard shortcuts, accessibility fixes, or responsive improvements (`good first issue` / `help wanted`).
+- **New Cover Templates:** Add creative desktop or mobile layout JSON presets under [`internal/templates/`](internal/templates/) (`1600x1200` coordinate space) and include a sample preview render in your PR.
+- **Documentation & Examples:** Improve guides, CLI/MCP recipes, or troubleshooting tips.
+
+### Pull Request Workflow
+
+1. **Fork & Clone** the repository and create a branch from `main` (for example `feat/canvas-undo` or `template/desktop-045`).
+2. **Make Your Changes** keeping edits focused and well-scoped.
+3. **Verify Locally** before opening your PR:
+
+```bash
+# Frontend checks
+pnpm --dir web install
+pnpm --dir web test
+pnpm --dir web run typecheck
+pnpm --dir web run build
+
+# Go checks (local Go 1.24 + resvg/cwebp, or via Dockerfile.dev)
+go vet ./...
+go test ./...
+```
+
+4. **Open a Pull Request** against `main` using the repository [PR template](.github/pull_request_template.md). If your change updates UI or adds a template, attach a screenshot or rendered PNG preview!
 
 ## License
 
