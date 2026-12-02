@@ -465,17 +465,21 @@ func parseAndValidateSVG(raw []byte) (int, int, error) {
 					return 0, 0, errDims
 				}
 			}
-			if strings.EqualFold(t.Name.Local, "script") {
-				return 0, 0, errors.New("SVG <script> elements are forbidden")
+			switch strings.ToLower(t.Name.Local) {
+			case "script", "foreignobject", "animate", "animatetransform", "animatemotion", "set":
+				return 0, 0, fmt.Errorf("SVG <%s> elements are forbidden", t.Name.Local)
 			}
 			for _, attr := range t.Attr {
 				nameLower := strings.ToLower(attr.Name.Local)
 				if strings.HasPrefix(nameLower, "on") {
 					return 0, 0, fmt.Errorf("SVG event attribute %q is forbidden", attr.Name.Local)
 				}
-				if nameLower == "href" || nameLower == "src" {
-					valLower := strings.ToLower(strings.TrimSpace(attr.Value))
-					if strings.HasPrefix(valLower, "javascript:") || strings.HasPrefix(valLower, "vbscript:") {
+				switch nameLower {
+				case "href", "xlink:href", "src", "action", "formaction":
+					valNorm := normalizeSVGURI(attr.Value)
+					if strings.HasPrefix(valNorm, "javascript:") ||
+						strings.HasPrefix(valNorm, "vbscript:") ||
+						strings.HasPrefix(valNorm, "data:text/html") {
 						return 0, 0, errors.New("SVG script URI attributes are forbidden")
 					}
 				}
@@ -487,6 +491,18 @@ func parseAndValidateSVG(raw []byte) (int, int, error) {
 		return 0, 0, errors.New("SVG document has no root element")
 	}
 	return width, height, nil
+}
+
+func normalizeSVGURI(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		if r <= 0x20 || r == 0x7f || unicode.IsSpace(r) {
+			continue
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
 }
 
 func extractSVGDimensions(attrs []xml.Attr) (int, int, error) {

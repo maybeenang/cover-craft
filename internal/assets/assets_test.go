@@ -240,6 +240,84 @@ func TestLoadSource_RejectsCorruptAndOversized(t *testing.T) {
 	}
 }
 
+func TestLoadSource_RejectsDangerousSVG(t *testing.T) {
+	ctx := context.Background()
+
+	cases := []struct {
+		name string
+		svg  string
+	}{
+		{
+			name: "href javascript tab entity",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><a href="java&#x09;script:alert(1)"><rect width="10" height="10"/></a></svg>`,
+		},
+		{
+			name: "xlink:href javascript newline entity",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100"><a xlink:href="java&#x0a;script:alert(1)"><rect width="10" height="10"/></a></svg>`,
+		},
+		{
+			name: "href vbscript uri",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><a href="vbscript:msgbox(1)"><rect width="10" height="10"/></a></svg>`,
+		},
+		{
+			name: "src data:text/html uri",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><image src="data:&#x09;text/html,&lt;script&gt;alert(1)&lt;/script&gt;"/></svg>`,
+		},
+		{
+			name: "action data:text/html uri",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g action="  DATA:TEXT/HTML,hello"/></svg>`,
+		},
+		{
+			name: "formaction javascript uri",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g formaction="&#x0d;JaVaScRiPt:alert(1)"/></svg>`,
+		},
+		{
+			name: "onload event attribute",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" onload="alert(1)"><rect width="10" height="10"/></svg>`,
+		},
+		{
+			name: "onclick event attribute",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="10" height="10" onclick="alert(1)"/></svg>`,
+		},
+		{
+			name: "foreignObject element",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><foreignObject width="100" height="100"><div xmlns="http://www.w3.org/1999/xhtml">hi</div></foreignObject></svg>`,
+		},
+		{
+			name: "set element",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="10" height="10"><set attributeName="fill" to="red"/></rect></svg>`,
+		},
+		{
+			name: "animate element",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="10" height="10"><animate attributeName="x" from="0" to="10" dur="1s"/></rect></svg>`,
+		},
+		{
+			name: "animateTransform element",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="10" height="10"><animateTransform attributeName="transform" type="rotate" from="0" to="90" dur="1s"/></rect></svg>`,
+		},
+		{
+			name: "animateMotion element",
+			svg:  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="10" height="10"><animateMotion path="M0,0 L10,10" dur="1s"/></rect></svg>`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "input.svg")
+			if err := os.WriteFile(p, []byte(tc.svg), 0o600); err != nil {
+				t.Fatalf("write svg: %v", err)
+			}
+			_, err := LoadSource(ctx, p, LoadOptions{AllowLocalFiles: true})
+			if err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+			if !strings.Contains(err.Error(), "forbidden") {
+				t.Fatalf("expected forbidden security error for %s, got: %v", tc.name, err)
+			}
+		})
+	}
+}
+
 func TestLoadSource_BlocksLocalFileWhenDisallowed(t *testing.T) {
 	ctx := context.Background()
 	tmpDir := t.TempDir()
