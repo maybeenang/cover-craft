@@ -1,0 +1,19 @@
+services:
+  covercraft:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      CHROME_WS_URL: ${CHROME_WS_URL:-ws://browserless:3000}
+    restart: unless-stopped
+
+  browserless:
+    image: ghcr.io/browserless/chromium:latest
+    profiles:
+      - browser
+    environment:
+      MAX_CONCURRENT_SESSIONS: "4"
+      TIMEOUT: "60000"
+    restart: unless-stopped

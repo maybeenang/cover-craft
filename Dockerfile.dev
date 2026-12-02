@@ -1,0 +1,22 @@
+FROM golang:1.24-alpine
+
+RUN apk add --no-cache \
+    ca-certificates \
+    curl \
+    fontconfig \
+    font-inter \
+    font-jetbrains-mono \
+    libwebp-tools \
+    ttf-dejavu \
+    unzip \
+  && apk add --no-cache \
+    -X https://dl-cdn.alpinelinux.org/alpine/edge/testing \
+    -X https://dl-cdn.alpinelinux.org/alpine/edge/community \
+    resvg \
+  && mkdir -p /usr/share/fonts/covercraft \
+  && curl -fsSL -o /tmp/pjs.zip https://github.com/tokotype/PlusJakartaSans/releases/download/2.7.1/PlusJakartaSans-2.7.1.zip \
+  && unzip -q -j /tmp/pjs.zip 'PlusJakartaSans-2.7.1/ttf/*.ttf' -d /usr/share/fonts/covercraft \
+  && rm -f /tmp/pjs.zip \
+  && fc-cache -f
+
+WORKDIR /src
