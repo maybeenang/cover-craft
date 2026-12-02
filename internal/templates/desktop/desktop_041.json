@@ -35,22 +35,17 @@
       "rotation": 0.0,
       "radius": 48.4,
       "opacity": 1.0,
-      "zIndex": 7,
+      "zIndex": 8,
       "hero": 0,
       "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 29,
-        "opacity": 0.025,
-        "color": "#000000"
+        "preset": "none"
       }
     },
     {
       "id": "slot_3",
       "x": 1237.2,
       "y": 47.0,
-      "width": 780.1,
+      "width": 779.9,
       "height": 440.0,
       "rotation": 0.0,
       "radius": 49.5,
@@ -63,14 +58,14 @@
     },
     {
       "id": "slot_4",
-      "x": -418.9,
+      "x": -418.7,
       "y": 223.0,
-      "width": 780.1,
+      "width": 779.9,
       "height": 440.0,
       "rotation": 0.0,
       "radius": 48.4,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 6,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -98,12 +93,12 @@
     },
     {
       "id": "slot_6",
-      "x": 1029.5,
+      "x": 1237.2,
       "y": 535.0,
-      "width": 780.1,
+      "width": 779.9,
       "height": 440.0,
       "rotation": 0.0,
-      "radius": 49.6,
+      "radius": 50.2,
       "opacity": 1.0,
       "zIndex": 3,
       "hero": 0,
@@ -113,9 +108,9 @@
     },
     {
       "id": "slot_7",
-      "x": -418.9,
+      "x": -418.7,
       "y": 711.0,
-      "width": 780.1,
+      "width": 779.9,
       "height": 440.0,
       "rotation": 0.0,
       "radius": 48.4,
@@ -129,21 +124,16 @@
     {
       "id": "slot_8",
       "x": 409.1,
-      "y": 814.5,
+      "y": 867.3,
       "width": 780.1,
       "height": 440.0,
       "rotation": 0.0,
-      "radius": 49.6,
+      "radius": 49.9,
       "opacity": 1.0,
-      "zIndex": 8,
+      "zIndex": 7,
       "hero": 0,
       "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 8.0,
-        "opacity": 0.021,
-        "color": "#000000"
+        "preset": "none"
       }
     },
     {
@@ -155,7 +145,7 @@
       "rotation": 0.0,
       "radius": 49.6,
       "opacity": 1.0,
-      "zIndex": 6,
+      "zIndex": 2,
       "hero": 0,
       "shadow": {
         "preset": "none"

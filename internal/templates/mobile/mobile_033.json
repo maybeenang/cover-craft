@@ -20,7 +20,7 @@
       "rotation": 0.0,
       "radius": 51.2,
       "opacity": 1.0,
-      "zIndex": 1,
+      "zIndex": 3,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -35,7 +35,7 @@
       "rotation": 0.0,
       "radius": 50.0,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 5,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -50,7 +50,7 @@
       "rotation": 0.0,
       "radius": 49.9,
       "opacity": 1.0,
-      "zIndex": 3,
+      "zIndex": 4,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -68,11 +68,11 @@
       "zIndex": 6,
       "hero": 1,
       "shadow": {
-        "preset": "lg",
-        "blur": 64.0,
+        "preset": "xl",
+        "blur": 84.0,
         "offsetX": 0.0,
-        "offsetY": 24.0,
-        "opacity": 0.147,
+        "offsetY": 32.0,
+        "opacity": 0.172,
         "color": "#000000"
       }
     },
@@ -85,7 +85,7 @@
       "rotation": 0.0,
       "radius": 49.1,
       "opacity": 1.0,
-      "zIndex": 4,
+      "zIndex": 2,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -100,7 +100,7 @@
       "rotation": 0.0,
       "radius": 49.0,
       "opacity": 1.0,
-      "zIndex": 5,
+      "zIndex": 1,
       "hero": 0,
       "shadow": {
         "preset": "none"

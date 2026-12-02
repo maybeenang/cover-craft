@@ -19,8 +19,8 @@
       "rotation": -30.0,
       "radius": 70.3,
       "opacity": 1.0,
-      "zIndex": 1,
-      "hero": 0,
+      "zIndex": 2,
+      "hero": 1,
       "shadow": {
         "preset": "none"
       }
@@ -34,8 +34,8 @@
       "rotation": -30.0,
       "radius": 71.9,
       "opacity": 1.0,
-      "zIndex": 2,
-      "hero": 1,
+      "zIndex": 1,
+      "hero": 0,
       "shadow": {
         "preset": "none"
       }

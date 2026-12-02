@@ -12,9 +12,9 @@
     {
       "id": "slot_1",
       "x": -168.9,
-      "y": -158.8,
+      "y": -159.2,
       "width": 620.1,
-      "height": 349.8,
+      "height": 350.2,
       "rotation": 0.0,
       "radius": 46.6,
       "opacity": 1.0,
@@ -27,9 +27,9 @@
     {
       "id": "slot_2",
       "x": 1147.2,
-      "y": -158.8,
+      "y": -159.2,
       "width": 620.1,
-      "height": 349.8,
+      "height": 350.2,
       "rotation": 0.0,
       "radius": 47.4,
       "opacity": 1.0,
@@ -48,7 +48,7 @@
       "rotation": 0.0,
       "radius": 49.4,
       "opacity": 1.0,
-      "zIndex": 3,
+      "zIndex": 9,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -63,7 +63,7 @@
       "rotation": 0.0,
       "radius": 47.8,
       "opacity": 1.0,
-      "zIndex": 4,
+      "zIndex": 5,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -78,7 +78,7 @@
       "rotation": 0.0,
       "radius": 50.0,
       "opacity": 1.0,
-      "zIndex": 5,
+      "zIndex": 7,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -93,8 +93,8 @@
       "rotation": 0.0,
       "radius": 48.8,
       "opacity": 1.0,
-      "zIndex": 6,
-      "hero": 0,
+      "zIndex": 11,
+      "hero": 1,
       "shadow": {
         "preset": "none"
       }
@@ -108,7 +108,7 @@
       "rotation": 0.0,
       "radius": 48.4,
       "opacity": 1.0,
-      "zIndex": 7,
+      "zIndex": 6,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -138,7 +138,7 @@
       "rotation": 0.0,
       "radius": 48.6,
       "opacity": 1.0,
-      "zIndex": 9,
+      "zIndex": 10,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -149,11 +149,11 @@
       "x": -168.9,
       "y": 1007.0,
       "width": 620.1,
-      "height": 349.8,
+      "height": 350.2,
       "rotation": 0.0,
       "radius": 47.8,
       "opacity": 1.0,
-      "zIndex": 10,
+      "zIndex": 3,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -164,12 +164,12 @@
       "x": 1147.2,
       "y": 1007.0,
       "width": 620.1,
-      "height": 349.8,
+      "height": 350.2,
       "rotation": 0.0,
       "radius": 48.8,
       "opacity": 1.0,
-      "zIndex": 11,
-      "hero": 1,
+      "zIndex": 4,
+      "hero": 0,
       "shadow": {
         "preset": "none"
       }

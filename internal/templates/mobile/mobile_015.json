@@ -39,7 +39,7 @@
       "rotation": 0.0,
       "radius": 40.9,
       "opacity": 1.0,
-      "zIndex": 1,
+      "zIndex": 2,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -47,14 +47,14 @@
     },
     {
       "id": "slot_3",
-      "x": 1050.6,
+      "x": 1049.1,
       "y": 198.8,
-      "width": 398.4,
+      "width": 399.9,
       "height": 862.4,
       "rotation": 0.0,
       "radius": 42.9,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 1,
       "hero": 0,
       "shadow": {
         "preset": "none"

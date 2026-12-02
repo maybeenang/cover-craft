@@ -4,8 +4,6 @@
   "category": "mobile",
   "tags": [
     "masonry",
-    "shadow",
-    "layered",
     "bleed"
   ],
   "width": 1600,
@@ -35,7 +33,7 @@
       "rotation": 0.0,
       "radius": 29.4,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 5,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -50,7 +48,7 @@
       "rotation": 0.0,
       "radius": 31.0,
       "opacity": 1.0,
-      "zIndex": 3,
+      "zIndex": 6,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -65,7 +63,7 @@
       "rotation": 0.0,
       "radius": 31.1,
       "opacity": 1.0,
-      "zIndex": 4,
+      "zIndex": 10,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -80,15 +78,10 @@
       "rotation": 0.0,
       "radius": 30.2,
       "opacity": 1.0,
-      "zIndex": 13,
-      "hero": 1,
+      "zIndex": 8,
+      "hero": 0,
       "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 22,
-        "opacity": 0.021,
-        "color": "#000000"
+        "preset": "none"
       }
     },
     {
@@ -100,7 +93,7 @@
       "rotation": 0.0,
       "radius": 29.6,
       "opacity": 1.0,
-      "zIndex": 5,
+      "zIndex": 9,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -115,7 +108,7 @@
       "rotation": 0.0,
       "radius": 29.4,
       "opacity": 1.0,
-      "zIndex": 6,
+      "zIndex": 12,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -130,7 +123,7 @@
       "rotation": 0.0,
       "radius": 31.7,
       "opacity": 1.0,
-      "zIndex": 7,
+      "zIndex": 11,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -145,8 +138,8 @@
       "rotation": 0.0,
       "radius": 31.0,
       "opacity": 1.0,
-      "zIndex": 8,
-      "hero": 0,
+      "zIndex": 13,
+      "hero": 1,
       "shadow": {
         "preset": "none"
       }
@@ -160,7 +153,7 @@
       "rotation": 0.0,
       "radius": 30.2,
       "opacity": 1.0,
-      "zIndex": 9,
+      "zIndex": 7,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -175,7 +168,7 @@
       "rotation": 0.0,
       "radius": 29.6,
       "opacity": 1.0,
-      "zIndex": 10,
+      "zIndex": 4,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -190,7 +183,7 @@
       "rotation": 0.0,
       "radius": 29.4,
       "opacity": 1.0,
-      "zIndex": 11,
+      "zIndex": 3,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -205,7 +198,7 @@
       "rotation": 0.0,
       "radius": 31.5,
       "opacity": 1.0,
-      "zIndex": 12,
+      "zIndex": 2,
       "hero": 0,
       "shadow": {
         "preset": "none"

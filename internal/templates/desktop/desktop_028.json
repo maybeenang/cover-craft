@@ -13,14 +13,14 @@
   "slots": [
     {
       "id": "slot_1",
-      "x": -18.2,
-      "y": -0.5,
-      "width": 785.2,
-      "height": 441.7,
+      "x": -129.2,
+      "y": -62.9,
+      "width": 896.2,
+      "height": 504.1,
       "rotation": 0.0,
       "radius": 51.9,
       "opacity": 1.0,
-      "zIndex": 1,
+      "zIndex": 2,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -55,7 +55,7 @@
       "rotation": 0.0,
       "radius": 52.0,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 3,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -65,12 +65,12 @@
       "id": "slot_4",
       "x": 831.0,
       "y": 757.2,
-      "width": 786.3,
-      "height": 442.3,
+      "width": 896.2,
+      "height": 504.1,
       "rotation": 0.0,
       "radius": 53.1,
       "opacity": 1.0,
-      "zIndex": 3,
+      "zIndex": 1,
       "hero": 0,
       "shadow": {
         "preset": "none"

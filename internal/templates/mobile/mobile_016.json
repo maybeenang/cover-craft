@@ -22,11 +22,11 @@
       "zIndex": 3,
       "hero": 1,
       "shadow": {
-        "preset": "lg",
-        "blur": 64.0,
+        "preset": "md",
+        "blur": 42.0,
         "offsetX": 0.0,
-        "offsetY": 24.0,
-        "opacity": 0.126,
+        "offsetY": 16.0,
+        "opacity": 0.101,
         "color": "#000000"
       }
     },
@@ -39,7 +39,7 @@
       "rotation": 0.0,
       "radius": 40.9,
       "opacity": 1.0,
-      "zIndex": 1,
+      "zIndex": 2,
       "hero": 0,
       "shadow": {
         "preset": "none"
@@ -49,12 +49,12 @@
       "id": "slot_3",
       "x": 601.0,
       "y": 198.8,
-      "width": 400.0,
+      "width": 397.8,
       "height": 862.4,
       "rotation": 0.0,
-      "radius": 40.9,
+      "radius": 41.8,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 1,
       "hero": 0,
       "shadow": {
         "preset": "none"

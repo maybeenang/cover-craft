@@ -23,12 +23,7 @@
       "zIndex": 2,
       "hero": 0,
       "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 8.0,
-        "opacity": 0.021,
-        "color": "#000000"
+        "preset": "none"
       }
     },
     {
@@ -47,7 +42,7 @@
         "blur": 42.0,
         "offsetX": 0.0,
         "offsetY": 16.0,
-        "opacity": 0.071,
+        "opacity": 0.084,
         "color": "#000000"
       }
     },

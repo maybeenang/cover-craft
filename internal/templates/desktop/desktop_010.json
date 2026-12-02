@@ -20,14 +20,14 @@
       "rotation": 0.0,
       "radius": 73.8,
       "opacity": 1.0,
-      "zIndex": 1,
+      "zIndex": 2,
       "hero": 1,
       "shadow": {
         "preset": "xl",
         "blur": 84.0,
         "offsetX": 0.0,
-        "offsetY": 52,
-        "opacity": 0.16,
+        "offsetY": 32.0,
+        "opacity": 0.181,
         "color": "#000000"
       }
     },
@@ -40,15 +40,10 @@
       "rotation": 0.0,
       "radius": 73.8,
       "opacity": 1.0,
-      "zIndex": 2,
+      "zIndex": 1,
       "hero": 0,
       "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 8.0,
-        "opacity": 0.021,
-        "color": "#000000"
+        "preset": "none"
       }
     }
   ]

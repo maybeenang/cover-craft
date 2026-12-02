@@ -5,8 +5,6 @@
   "tags": [
     "masonry",
     "tilted",
-    "shadow",
-    "layered",
     "bleed"
   ],
   "width": 1600,
@@ -14,10 +12,25 @@
   "slots": [
     {
       "id": "slot_1",
-      "x": -45.5,
-      "y": -50.8,
-      "width": 127.8,
-      "height": 292.2,
+      "x": 963.0,
+      "y": -655.5,
+      "width": 480.5,
+      "height": 1039.2,
+      "rotation": 29.95,
+      "radius": 53.0,
+      "opacity": 1.0,
+      "zIndex": 5,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_2",
+      "x": -374.9,
+      "y": -512.4,
+      "width": 480.8,
+      "height": 1039.2,
       "rotation": 29.95,
       "radius": 52.0,
       "opacity": 1.0,
@@ -28,83 +41,13 @@
       }
     },
     {
-      "id": "slot_2",
-      "x": 828.6,
-      "y": -153.2,
-      "width": 480.5,
-      "height": 500.9,
-      "rotation": 29.95,
-      "radius": 53.0,
-      "opacity": 1.0,
-      "zIndex": 2,
-      "hero": 0,
-      "shadow": {
-        "preset": "none"
-      }
-    },
-    {
       "id": "slot_3",
-      "x": 156.8,
-      "y": -164.3,
+      "x": 249.5,
+      "y": -510.5,
       "width": 480.8,
-      "height": 668.1,
-      "rotation": 29.95,
-      "radius": 52.0,
-      "opacity": 1.0,
-      "zIndex": 7,
-      "hero": 0,
-      "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 37,
-        "opacity": 0.021,
-        "color": "#000000"
-      }
-    },
-    {
-      "id": "slot_4",
-      "x": 1194.9,
-      "y": 35.6,
-      "width": 481.4,
       "height": 1039.2,
       "rotation": 29.95,
-      "radius": 51.1,
-      "opacity": 1.0,
-      "zIndex": 8,
-      "hero": 1,
-      "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
-        "offsetX": 0.0,
-        "offsetY": 35,
-        "opacity": 0.025,
-        "color": "#000000"
-      }
-    },
-    {
-      "id": "slot_5",
-      "x": -197.5,
-      "y": 474.2,
-      "width": 461.8,
-      "height": 691.1,
-      "rotation": 29.95,
-      "radius": 52.1,
-      "opacity": 1.0,
-      "zIndex": 3,
-      "hero": 0,
-      "shadow": {
-        "preset": "none"
-      }
-    },
-    {
-      "id": "slot_6",
-      "x": 411.7,
-      "y": 301.5,
-      "width": 480.5,
-      "height": 1039.0,
-      "rotation": 29.95,
-      "radius": 51.0,
+      "radius": 52.0,
       "opacity": 1.0,
       "zIndex": 6,
       "hero": 0,
@@ -113,13 +56,43 @@
       }
     },
     {
-      "id": "slot_7",
-      "x": 1494.7,
-      "y": 892.7,
-      "width": 161.8,
-      "height": 371.1,
+      "id": "slot_4",
+      "x": 1194.5,
+      "y": 35.7,
+      "width": 481.7,
+      "height": 1039.7,
+      "rotation": 30.04,
+      "radius": 51.1,
+      "opacity": 1.0,
+      "zIndex": 7,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_5",
+      "x": 411.0,
+      "y": 300.8,
+      "width": 481.7,
+      "height": 1039.8,
+      "rotation": 30.0,
+      "radius": 51.0,
+      "opacity": 1.0,
+      "zIndex": 8,
+      "hero": 1,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
+      "id": "slot_6",
+      "x": -302.1,
+      "y": 446.2,
+      "width": 480.8,
+      "height": 1039.2,
       "rotation": 29.95,
-      "radius": 52.0,
+      "radius": 52.1,
       "opacity": 1.0,
       "zIndex": 4,
       "hero": 0,
@@ -128,15 +101,30 @@
       }
     },
     {
+      "id": "slot_7",
+      "x": 1473.4,
+      "y": 638.3,
+      "width": 480.8,
+      "height": 1039.2,
+      "rotation": 29.95,
+      "radius": 52.0,
+      "opacity": 1.0,
+      "zIndex": 2,
+      "hero": 0,
+      "shadow": {
+        "preset": "none"
+      }
+    },
+    {
       "id": "slot_8",
-      "x": 829.2,
-      "y": 1039.5,
-      "width": 472.1,
-      "height": 296.8,
+      "x": 643.3,
+      "y": 992.1,
+      "width": 480.8,
+      "height": 1039.2,
       "rotation": 29.95,
       "radius": 50.5,
       "opacity": 1.0,
-      "zIndex": 5,
+      "zIndex": 3,
       "hero": 0,
       "shadow": {
         "preset": "none"

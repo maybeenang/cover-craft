@@ -27,8 +27,8 @@
         "preset": "xl",
         "blur": 84.0,
         "offsetX": 0.0,
-        "offsetY": 54,
-        "opacity": 0.16,
+        "offsetY": 32.0,
+        "opacity": 0.172,
         "color": "#000000"
       }
     },

@@ -22,6 +22,10 @@ func TestResolveDimensions(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "empty defaults to dribbble", preset: "", scale: 0, wantW: 1600, wantH: 1200},
+		{name: "empty preset with positive dimensions infers custom", preset: "", width: 800, height: 600, scale: 0, wantW: 800, wantH: 600},
+		{name: "empty preset with negative width rejects", preset: "", width: -10, height: 600, scale: 1, wantErr: true},
+		{name: "empty preset with partial zero height rejects", preset: "", width: 800, height: 0, scale: 1, wantErr: true},
+		{name: "empty preset with exceeding width rejects", preset: "", width: 9000, height: 600, scale: 1, wantErr: true},
 		{name: "dribbble 1x", preset: PresetDribbble, scale: 1, wantW: 1600, wantH: 1200},
 		{name: "dribbble 2x via scale", preset: PresetDribbble, scale: 2, wantW: 3200, wantH: 2400},
 		{name: "dribbble-2x preset", preset: PresetDribbble2x, scale: 1, wantW: 3200, wantH: 2400},
@@ -284,6 +288,39 @@ func TestValidationAndImmutability(t *testing.T) {
 	invalidDim := SceneConfig{TemplateID: "desktop_001", Preset: PresetCustom, Width: -10, Height: 600}
 	if err := invalidDim.Validate(); err == nil {
 		t.Fatalf("expected error for negative custom width")
+	}
+
+	inferredBad := SceneConfig{Width: -10, Height: 600}
+	if err := inferredBad.Validate(); err == nil {
+		t.Fatalf("expected direct Validate() error for SceneConfig{Width: -10, Height: 600}")
+	}
+	inferredBad.ApplyDefaults()
+	if inferredBad.Preset != PresetCustom {
+		t.Fatalf("ApplyDefaults() preset = %q, want %q", inferredBad.Preset, PresetCustom)
+	}
+	if err := inferredBad.Validate(); err == nil {
+		t.Fatalf("expected Validate() error after ApplyDefaults() for SceneConfig{Width: -10, Height: 600}")
+	}
+
+	inferredTooLarge := SceneConfig{Width: 9000, Height: 600}
+	inferredTooLarge.ApplyDefaults()
+	if err := inferredTooLarge.Validate(); err == nil {
+		t.Fatalf("expected Validate() error for SceneConfig{Width: 9000, Height: 600}")
+	}
+
+	inferredGood := SceneConfig{Width: 800, Height: 600}
+	if err := inferredGood.Validate(); err != nil {
+		t.Fatalf("expected direct Validate() success for SceneConfig{Width: 800, Height: 600}, got: %v", err)
+	}
+	inferredGood.ApplyDefaults()
+	if inferredGood.Preset != PresetCustom {
+		t.Fatalf("ApplyDefaults() preset = %q, want %q", inferredGood.Preset, PresetCustom)
+	}
+	if err := inferredGood.Validate(); err != nil {
+		t.Fatalf("expected Validate() success after ApplyDefaults() for SceneConfig{Width: 800, Height: 600}, got: %v", err)
+	}
+	if w, h, err := ResolveDimensions(inferredGood.Preset, inferredGood.Width, inferredGood.Height, inferredGood.Scale); err != nil || w != 800 || h != 600 {
+		t.Fatalf("ResolveDimensions after ApplyDefaults() = (%d, %d, %v), want (800, 600, nil)", w, h, err)
 	}
 
 	tmpl := Template{

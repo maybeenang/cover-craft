@@ -29,10 +29,10 @@
       "id": "slot_2",
       "x": 601.0,
       "y": 167.0,
-      "width": 400.0,
+      "width": 397.8,
       "height": 863.7,
       "rotation": 0.0,
-      "radius": 42.2,
+      "radius": 43.3,
       "opacity": 1.0,
       "zIndex": 2,
       "hero": 0,
@@ -52,11 +52,11 @@
       "zIndex": 3,
       "hero": 1,
       "shadow": {
-        "preset": "lg",
-        "blur": 64.0,
+        "preset": "md",
+        "blur": 42.0,
         "offsetX": 0.0,
-        "offsetY": 24.0,
-        "opacity": 0.126,
+        "offsetY": 16.0,
+        "opacity": 0.088,
         "color": "#000000"
       }
     }

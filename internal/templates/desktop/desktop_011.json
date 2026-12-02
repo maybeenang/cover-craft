@@ -24,11 +24,11 @@
       "zIndex": 2,
       "hero": 1,
       "shadow": {
-        "preset": "xl",
-        "blur": 84.0,
+        "preset": "lg",
+        "blur": 64.0,
         "offsetX": 0.0,
-        "offsetY": 32.0,
-        "opacity": 0.16,
+        "offsetY": 24.0,
+        "opacity": 0.147,
         "color": "#000000"
       }
     },

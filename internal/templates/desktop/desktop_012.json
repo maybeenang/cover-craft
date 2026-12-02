@@ -43,20 +43,20 @@
       "zIndex": 2,
       "hero": 0,
       "shadow": {
-        "preset": "sm",
-        "blur": 24.0,
+        "preset": "md",
+        "blur": 42.0,
         "offsetX": 0.0,
-        "offsetY": 8.0,
-        "opacity": 0.05,
+        "offsetY": 16.0,
+        "opacity": 0.059,
         "color": "#000000"
       }
     },
     {
       "id": "slot_3",
-      "x": 490.6,
-      "y": 804.3,
+      "x": 481.0,
+      "y": 583.4,
       "width": 815.0,
-      "height": 237.7,
+      "height": 459.1,
       "rotation": -5.01,
       "radius": 72.8,
       "opacity": 1.0,

@@ -46,7 +46,11 @@ func ResolveDimensions(preset CanvasPreset, width, height int, scale float64) (i
 	}
 
 	if preset == "" {
-		preset = PresetDribbble
+		if width != 0 || height != 0 {
+			preset = PresetCustom
+		} else {
+			preset = PresetDribbble
+		}
 	}
 
 	var baseW, baseH int
@@ -167,7 +171,7 @@ type ResolvedSlot struct {
 // ApplyDefaults populates omitted SceneConfig fields with standard Dribbble/CoverCraft defaults.
 func (s *SceneConfig) ApplyDefaults() {
 	if s.Preset == "" {
-		if s.Width > 0 && s.Height > 0 {
+		if s.Width != 0 || s.Height != 0 {
 			s.Preset = PresetCustom
 		} else {
 			s.Preset = PresetDribbble
