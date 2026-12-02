@@ -13,8 +13,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -29,8 +27,6 @@ import (
 	"github.com/maybeenang/covercraft/internal/storage"
 	"github.com/maybeenang/covercraft/internal/templates"
 )
-
-var validPrefixPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 type stringSliceFlag []string
 
@@ -206,12 +202,13 @@ func runMCP(args []string, stderr io.Writer) error {
 		ChromeWSURL: strings.TrimSpace(*chromeWS),
 	})
 
-	if mode == "stdio" {
-		return covermcp.ServeStdio(mcpSrv)
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if mode == "stdio" {
+		return covermcp.ServeStdio(ctx, mcpSrv, os.Stdin, os.Stdout)
+	}
+
 	fmt.Fprintf(stderr, "covercraft MCP HTTP listening on %s/mcp (data=%s)\n", *addr, store.DataDir())
 	return covermcp.ServeHTTP(ctx, mcpSrv, *addr)
 }
@@ -271,6 +268,8 @@ func runRender(args []string, stdout, stderr io.Writer) error {
 	}
 	if seen["preset"] {
 		scene.Preset = schema.CanvasPreset(strings.TrimSpace(*preset))
+	} else if seen["width"] || seen["height"] {
+		scene.Preset = schema.PresetCustom
 	}
 	if seen["width"] {
 		scene.Width = *width
@@ -297,10 +296,9 @@ func runRender(args []string, stdout, stderr io.Writer) error {
 		scene.Frame.Type = strings.TrimSpace(*frameType)
 	}
 	if seen["bg-color"] {
+		scene.Background.Type = "solid"
 		scene.Background.Color = strings.TrimSpace(*bgColor)
-		if scene.Background.Type != "image" {
-			scene.Background.Type = "solid"
-		}
+		scene.Background.Image = ""
 	}
 
 	if strings.TrimSpace(scene.TemplateID) == "" {
@@ -312,15 +310,14 @@ func runRender(args []string, stdout, stderr io.Writer) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
-	targetW, targetH, err := schema.ResolveDimensions(cfg.Preset, cfg.Width, cfg.Height, cfg.Scale)
-	if err != nil {
-		return err
-	}
 
-	sources := collectReferencedSources(scene)
+	sources := schema.CollectReferencedSources(scene)
 	needStore := strings.TrimSpace(*outputPath) == "" || hasAssetScheme(sources)
 
-	var store *storage.Store
+	var (
+		store *storage.Store
+		err   error
+	)
 	if needStore {
 		store, err = storage.NewStore(*dataDir)
 		if err != nil {
@@ -347,40 +344,19 @@ func runRender(args []string, stdout, stderr io.Writer) error {
 		loadOpts.ResolveAssetPath = store.ResolveAssetPath
 	}
 
-	ctx := context.Background()
-	resolved := make(map[string]assets.ResolvedImage, len(sources))
-	for _, src := range sources {
-		img, err := assets.LoadSource(ctx, src, loadOpts)
-		if err != nil {
-			return fmt.Errorf("load input %q: %w", src, err)
-		}
-		resolved[src] = img
-	}
-
-	svg, err := render.BuildSVG(scene, tmpl, resolved)
-	if err != nil {
-		return err
-	}
-
-	out, err := render.Render(ctx, svg, targetW, targetH, *format, *quality)
+	out, err := render.RenderScene(context.Background(), scene, tmpl, loadOpts, *format, *quality)
 	if err != nil {
 		return err
 	}
 
 	finalPath := strings.TrimSpace(*outputPath)
 	if finalPath != "" {
-		finalPath = filepath.Clean(finalPath)
-		if abs, absErr := filepath.Abs(finalPath); absErr == nil {
-			finalPath = abs
-		}
-		if err := writeFileWithDirs(finalPath, out.Bytes); err != nil {
+		finalPath = cleanAbsPath(finalPath)
+		if err := storage.WriteFileAtomic(finalPath, out.Bytes, 0o644); err != nil {
 			return fmt.Errorf("write output %q: %w", finalPath, err)
 		}
 	} else {
-		prefix := "cover"
-		if validPrefixPattern.MatchString(tmpl.ID) && len(tmpl.ID) <= 64 {
-			prefix = tmpl.ID
-		}
+		prefix := storage.SanitizePrefix(tmpl.ID, "cover")
 		_, savedPath, err := store.SaveRender(out.Bytes, out.Format, prefix)
 		if err != nil {
 			return fmt.Errorf("save render: %w", err)
@@ -443,11 +419,8 @@ func runCapture(args []string, stdout, stderr io.Writer) error {
 
 	outPath := strings.TrimSpace(*outputPath)
 	if outPath != "" {
-		cleaned := filepath.Clean(outPath)
-		if abs, absErr := filepath.Abs(cleaned); absErr == nil {
-			cleaned = abs
-		}
-		if err := writeFileWithDirs(cleaned, pngBytes); err != nil {
+		cleaned := cleanAbsPath(outPath)
+		if err := storage.WriteFileAtomic(cleaned, pngBytes, 0o644); err != nil {
 			return fmt.Errorf("write screenshot %q: %w", cleaned, err)
 		}
 		return writeJSONLine(stdout, map[string]any{
@@ -580,38 +553,6 @@ func existingTemplatesDir(dataDir string, store *storage.Store) string {
 	return ""
 }
 
-func collectReferencedSources(scene schema.SceneConfig) []string {
-	seen := make(map[string]struct{})
-	var sources []string
-	add := func(src string) {
-		if strings.TrimSpace(src) == "" {
-			return
-		}
-		if _, exists := seen[src]; exists {
-			return
-		}
-		seen[src] = struct{}{}
-		sources = append(sources, src)
-	}
-
-	for _, img := range scene.Images {
-		add(img)
-	}
-	if len(scene.Slots) > 0 {
-		keys := make([]string, 0, len(scene.Slots))
-		for k := range scene.Slots {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			add(scene.Slots[k].Source)
-		}
-	}
-	add(scene.Background.Image)
-	add(scene.Overlay.Logo)
-	return sources
-}
-
 func hasAssetScheme(sources []string) bool {
 	for _, s := range sources {
 		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(s)), "asset://") {
@@ -621,39 +562,12 @@ func hasAssetScheme(sources []string) bool {
 	return false
 }
 
-func writeFileWithDirs(targetPath string, data []byte) error {
-	dir := filepath.Dir(targetPath)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+func cleanAbsPath(p string) string {
+	cleaned := filepath.Clean(p)
+	if abs, err := filepath.Abs(cleaned); err == nil {
+		return abs
 	}
-	tmp, err := os.CreateTemp(dir, ".covercraft-tmp-*")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(0o644); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpPath, targetPath); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
+	return cleaned
 }
 
 func writeJSONLine(w io.Writer, v any) error {

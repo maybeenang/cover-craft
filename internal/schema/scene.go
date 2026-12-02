@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 )
 
 const (
@@ -349,4 +350,38 @@ func ResolveSlotAssignments(tmpl Template, scene SceneConfig) []ResolvedSlot {
 		resolved[i] = it.slot
 	}
 	return resolved
+}
+
+// CollectReferencedSources returns a deterministic, deduplicated slice of non-empty
+// image and logo sources referenced by scene (Images, Slots, Background.Image, Overlay.Logo).
+func CollectReferencedSources(scene SceneConfig) []string {
+	seen := make(map[string]struct{})
+	var sources []string
+	add := func(src string) {
+		if strings.TrimSpace(src) == "" {
+			return
+		}
+		if _, exists := seen[src]; exists {
+			return
+		}
+		seen[src] = struct{}{}
+		sources = append(sources, src)
+	}
+
+	for _, img := range scene.Images {
+		add(img)
+	}
+	if len(scene.Slots) > 0 {
+		keys := make([]string, 0, len(scene.Slots))
+		for k := range scene.Slots {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			add(scene.Slots[k].Source)
+		}
+	}
+	add(scene.Background.Image)
+	add(scene.Overlay.Logo)
+	return sources
 }

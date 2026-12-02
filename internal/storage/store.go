@@ -17,7 +17,10 @@ import (
 	"github.com/maybeenang/covercraft/internal/schema"
 )
 
-const maxIDLength = 128
+const (
+	maxIDLength     = 128
+	maxPrefixLength = 64
+)
 
 var validIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
@@ -117,7 +120,7 @@ func (s *Store) SaveAsset(data []byte, ext string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if err := writeFileAtomic(targetPath, data, 0o644); err != nil {
+	if err := WriteFileAtomic(targetPath, data, 0o644); err != nil {
 		return "", "", fmt.Errorf("write asset %q: %w", id, err)
 	}
 	return id, targetPath, nil
@@ -194,7 +197,7 @@ func (s *Store) SaveRender(data []byte, format, prefix string) (string, string, 
 	if err != nil {
 		return "", "", err
 	}
-	if err := writeFileAtomic(targetPath, data, 0o644); err != nil {
+	if err := WriteFileAtomic(targetPath, data, 0o644); err != nil {
 		return "", "", fmt.Errorf("write render %q: %w", filename, err)
 	}
 	return filename, targetPath, nil
@@ -234,7 +237,7 @@ func (s *Store) SavePreset(preset Preset) (Preset, error) {
 	}
 	encoded = append(encoded, '\n')
 
-	if err := writeFileAtomic(targetPath, encoded, 0o644); err != nil {
+	if err := WriteFileAtomic(targetPath, encoded, 0o644); err != nil {
 		return Preset{}, fmt.Errorf("write preset %q: %w", preset.ID, err)
 	}
 	return preset, nil
@@ -354,9 +357,25 @@ func safeJoin(baseDir, filename string) (string, error) {
 	return absTarget, nil
 }
 
-func writeFileAtomic(targetPath string, data []byte, perm os.FileMode) error {
-	dir := filepath.Dir(targetPath)
-	tmpFile, err := os.CreateTemp(dir, ".tmp-*")
+// SanitizePrefix returns raw if it is a safe alphanumeric/underscore/hyphen prefix up to 64 chars,
+// otherwise returning fallback (or "cover" if fallback is empty or invalid).
+func SanitizePrefix(raw, fallback string) string {
+	for _, candidate := range []string{raw, fallback} {
+		trimmed := strings.TrimSpace(candidate)
+		if trimmed != "" && len(trimmed) <= maxPrefixLength && validIDPattern.MatchString(trimmed) {
+			return trimmed
+		}
+	}
+	return "cover"
+}
+
+// WriteFileAtomic ensures parent directories exist and atomically writes data to path with perm.
+func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmpFile, err := os.CreateTemp(dir, ".covercraft-tmp-*")
 	if err != nil {
 		return err
 	}
@@ -379,7 +398,7 @@ func writeFileAtomic(targetPath string, data []byte, perm os.FileMode) error {
 	if err := tmpFile.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpPath, targetPath); err != nil {
+	if err := os.Rename(tmpPath, path); err != nil {
 		return err
 	}
 	cleanup = false

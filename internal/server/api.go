@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -435,10 +434,7 @@ func (s *apiServer) handleRender(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusInternalServerError, "storage unavailable")
 			return
 		}
-		prefix := "cover"
-		if validStemPattern.MatchString(tmpl.ID) && len(tmpl.ID) <= 64 {
-			prefix = tmpl.ID
-		}
+		prefix := storage.SanitizePrefix(tmpl.ID, "cover")
 		savedName, _, saveErr := s.deps.Store.SaveRender(out.Bytes, out.Format, prefix)
 		if saveErr != nil {
 			writeJSONError(w, http.StatusInternalServerError, "failed saving render output")
@@ -696,64 +692,11 @@ func (s *apiServer) prepareSceneSVG(ctx context.Context, scene schema.SceneConfi
 		return schema.Template{}, 0, 0, "", &httpStatusError{http.StatusNotFound, fmt.Errorf("template %q not found", scene.TemplateID)}
 	}
 
-	cfg := scene
-	cfg.ApplyDefaults()
-	if err := cfg.Validate(); err != nil {
-		return schema.Template{}, 0, 0, "", &httpStatusError{http.StatusBadRequest, err}
-	}
-	width, height, err := schema.ResolveDimensions(cfg.Preset, cfg.Width, cfg.Height, cfg.Scale)
-	if err != nil {
-		return schema.Template{}, 0, 0, "", &httpStatusError{http.StatusBadRequest, err}
-	}
-
-	sources := collectReferencedSources(scene)
-	resolved := make(map[string]assets.ResolvedImage, len(sources))
-	loadOpts := s.assetLoadOptions(true)
-	for _, src := range sources {
-		img, err := assets.LoadSource(ctx, src, loadOpts)
-		if err != nil {
-			return schema.Template{}, 0, 0, "", &httpStatusError{http.StatusBadRequest, fmt.Errorf("load image source: %w", err)}
-		}
-		resolved[src] = img
-	}
-
-	svg, err := render.BuildSVG(scene, tmpl, resolved)
+	svg, width, height, err := render.PrepareScene(ctx, scene, tmpl, s.assetLoadOptions(true))
 	if err != nil {
 		return schema.Template{}, 0, 0, "", &httpStatusError{http.StatusBadRequest, err}
 	}
 	return tmpl, width, height, svg, nil
-}
-
-func collectReferencedSources(scene schema.SceneConfig) []string {
-	seen := make(map[string]struct{})
-	var sources []string
-	add := func(src string) {
-		if strings.TrimSpace(src) == "" {
-			return
-		}
-		if _, exists := seen[src]; exists {
-			return
-		}
-		seen[src] = struct{}{}
-		sources = append(sources, src)
-	}
-
-	for _, img := range scene.Images {
-		add(img)
-	}
-	if len(scene.Slots) > 0 {
-		keys := make([]string, 0, len(scene.Slots))
-		for k := range scene.Slots {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			add(scene.Slots[k].Source)
-		}
-	}
-	add(scene.Background.Image)
-	add(scene.Overlay.Logo)
-	return sources
 }
 
 func (s *apiServer) assetLoadOptions(allowAssetRef bool) assets.LoadOptions {

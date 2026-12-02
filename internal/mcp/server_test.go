@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -8,11 +9,14 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
+	"net"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -408,6 +412,21 @@ func TestMCP_RenderVariantsErrorsAndHTTP(t *testing.T) {
 		t.Fatalf("SaveAsset failed: %v", err)
 	}
 
+	// Verify extract_palette resolves asset://<id> stored in Store.
+	assetPalRes := callMCPTool(t, c, "extract_palette", map[string]any{
+		"source": "asset://" + assetID,
+	})
+	if assetPalRes.IsError {
+		t.Fatalf("extract_palette(asset://) returned error: %s", firstTextContent(t, assetPalRes))
+	}
+	var assetPal assets.PaletteResult
+	if err := json.Unmarshal([]byte(firstTextContent(t, assetPalRes)), &assetPal); err != nil {
+		t.Fatalf("decode extract_palette(asset://) JSON: %v", err)
+	}
+	if assetPal.Dominant != "#10B981" {
+		t.Fatalf("extract_palette(asset://) dominant = %q, want #10B981", assetPal.Dominant)
+	}
+
 	// Render WebP using asset:// URI + slot overrides + custom dimensions.
 	webpOut := filepath.Join(t.TempDir(), "cover.webp")
 	webpRes := callMCPTool(t, c, "render_cover", map[string]any{
@@ -489,4 +508,241 @@ func TestMCP_RenderVariantsErrorsAndHTTP(t *testing.T) {
 	if len(toolsRes.Tools) != 5 {
 		t.Fatalf("expected 5 tools over StreamableHTTP, got %d", len(toolsRes.Tools))
 	}
+}
+
+func TestMCP_ServeHTTP_LifecycleAndToolCall(t *testing.T) {
+	reg, err := templates.NewRegistry("")
+	if err != nil {
+		t.Fatalf("templates.NewRegistry failed: %v", err)
+	}
+	store, err := storage.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("storage.NewStore failed: %v", err)
+	}
+	srv := NewMCPServer(Deps{Registry: reg, Store: store})
+
+	if err := ServeHTTP(context.Background(), nil, "127.0.0.1:0"); err == nil {
+		t.Fatal("expected error for nil MCPServer")
+	}
+	if err := ServeHTTP(context.Background(), srv, ""); err == nil {
+		t.Fatal("expected error for empty listen address")
+	}
+	if err := ServeHTTP(context.Background(), srv, "invalid:addr:port"); err == nil {
+		t.Fatal("expected error for invalid listen address")
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("net.Listen failed: %v", err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+
+	srvCtx, cancelSrv := context.WithCancel(context.Background())
+	defer cancelSrv()
+	serveErrCh := make(chan error, 1)
+	go func() {
+		serveErrCh <- ServeHTTP(srvCtx, srv, addr)
+	}()
+
+	// Wait until the TCP port accepts connections (or ServeHTTP exits early with error).
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		select {
+		case err := <-serveErrCh:
+			t.Fatalf("ServeHTTP exited unexpectedly before client connected: %v", err)
+		default:
+		}
+		conn, dialErr := net.DialTimeout("tcp", addr, 50*time.Millisecond)
+		if dialErr == nil {
+			_ = conn.Close()
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for ServeHTTP on %s: %v", addr, dialErr)
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+
+	httpClient, err := client.NewStreamableHttpClient("http://" + addr + "/mcp")
+	if err != nil {
+		t.Fatalf("NewStreamableHttpClient failed: %v", err)
+	}
+	callCtx, cancelCall := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelCall()
+
+	if err := httpClient.Start(callCtx); err != nil {
+		t.Fatalf("httpClient.Start failed: %v", err)
+	}
+	initReq := mcp.InitializeRequest{}
+	initReq.Params.ProtocolVersion = mcp.LATEST_PROTOCOL_VERSION
+	initReq.Params.ClientInfo = mcp.Implementation{Name: "servehttp-test", Version: "1.0.0"}
+	if _, err := httpClient.Initialize(callCtx, initReq); err != nil {
+		t.Fatalf("httpClient.Initialize failed: %v", err)
+	}
+
+	listRes := callMCPTool(t, httpClient, "list_templates", map[string]any{"category": "desktop"})
+	if listRes.IsError {
+		t.Fatalf("list_templates over ServeHTTP failed: %s", firstTextContent(t, listRes))
+	}
+	var listData struct {
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal([]byte(firstTextContent(t, listRes)), &listData); err != nil {
+		t.Fatalf("decode list_templates JSON: %v", err)
+	}
+	if listData.Total == 0 {
+		t.Fatal("expected non-zero desktop template count")
+	}
+
+	shotPath := makeTempPNGFile(t, t.TempDir(), "http_shot.png", 32, 32, color.RGBA{R: 59, G: 130, B: 246, A: 255})
+	outPath := filepath.Join(t.TempDir(), "http_render.png")
+	renRes := callMCPTool(t, httpClient, "render_cover", map[string]any{
+		"template_id": "desktop_001",
+		"images":      []string{shotPath},
+		"format":      "png",
+		"output_path": outPath,
+	})
+	if renRes.IsError {
+		t.Fatalf("render_cover over ServeHTTP failed: %s", firstTextContent(t, renRes))
+	}
+	if raw, err := os.ReadFile(outPath); err != nil || !bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")) {
+		t.Fatalf("expected PNG output at %q: err=%v", outPath, err)
+	}
+	_ = httpClient.Close()
+
+	// Cancel server context and verify graceful shutdown returns nil promptly.
+	cancelSrv()
+	select {
+	case err := <-serveErrCh:
+		if err != nil {
+			t.Fatalf("ServeHTTP returned non-nil error on graceful shutdown: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for ServeHTTP graceful shutdown")
+	}
+}
+
+func TestMCP_ServeStdio_LifecycleAndEOF(t *testing.T) {
+	reg, err := templates.NewRegistry("")
+	if err != nil {
+		t.Fatalf("templates.NewRegistry failed: %v", err)
+	}
+	store, err := storage.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("storage.NewStore failed: %v", err)
+	}
+	srv := NewMCPServer(Deps{Registry: reg, Store: store})
+
+	if err := ServeStdio(context.Background(), nil, strings.NewReader(""), io.Discard); err == nil {
+		t.Fatal("expected error for nil MCPServer")
+	}
+
+	t.Run("handles JSON-RPC requests and terminates cleanly on stdin EOF", func(t *testing.T) {
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		defer func() {
+			_ = inW.Close()
+			_ = outR.Close()
+		}()
+
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- ServeStdio(context.Background(), srv, inR, outW)
+		}()
+
+		initMsg, _ := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "initialize",
+			"params": map[string]any{
+				"protocolVersion": mcp.LATEST_PROTOCOL_VERSION,
+				"capabilities":    map[string]any{},
+				"clientInfo":      map[string]any{"name": "stdio-test", "version": "1.0.0"},
+			},
+		})
+		if _, err := io.WriteString(inW, string(initMsg)+"\n"); err != nil {
+			t.Fatalf("write initialize: %v", err)
+		}
+
+		reader := bufio.NewReader(outR)
+		initLine, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatalf("read initialize response: %v", err)
+		}
+		if !strings.Contains(initLine, `"id":1`) || !strings.Contains(initLine, `"covercraft"`) {
+			t.Fatalf("unexpected initialize response: %s", initLine)
+		}
+
+		if _, err := io.WriteString(inW, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n"); err != nil {
+			t.Fatalf("write initialized notification: %v", err)
+		}
+		if _, err := io.WriteString(inW, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`+"\n"); err != nil {
+			t.Fatalf("write tools/list: %v", err)
+		}
+
+		toolsLine, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatalf("read tools/list response: %v", err)
+		}
+		for _, want := range []string{"list_templates", "get_template_schema", "extract_palette", "capture_url", "render_cover"} {
+			if !strings.Contains(toolsLine, want) {
+				t.Fatalf("expected tool %q in stdio tools/list response: %s", want, toolsLine)
+			}
+		}
+
+		// Closing stdin triggers clean EOF return.
+		_ = inW.Close()
+		select {
+		case err := <-errCh:
+			if err != nil {
+				t.Fatalf("ServeStdio returned error on EOF: %v", err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for ServeStdio to exit on EOF")
+		}
+	})
+
+	t.Run("terminates cleanly on canceled context", func(t *testing.T) {
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		defer func() {
+			_ = inW.Close()
+			_ = outR.Close()
+		}()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- ServeStdio(ctx, srv, inR, outW)
+		}()
+
+		// Confirm loop is running via initialize before canceling context.
+		initMsg, _ := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "initialize",
+			"params": map[string]any{
+				"protocolVersion": mcp.LATEST_PROTOCOL_VERSION,
+				"capabilities":    map[string]any{},
+				"clientInfo":      map[string]any{"name": "stdio-cancel-test", "version": "1.0.0"},
+			},
+		})
+		if _, err := io.WriteString(inW, string(initMsg)+"\n"); err != nil {
+			t.Fatalf("write initialize: %v", err)
+		}
+		if _, err := bufio.NewReader(outR).ReadString('\n'); err != nil {
+			t.Fatalf("read initialize response: %v", err)
+		}
+
+		cancel()
+		select {
+		case err := <-errCh:
+			if err != nil {
+				t.Fatalf("ServeStdio returned non-nil error on canceled context: %v", err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for ServeStdio to exit on context cancel")
+		}
+	})
 }

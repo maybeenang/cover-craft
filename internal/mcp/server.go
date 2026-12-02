@@ -8,11 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -26,8 +25,6 @@ import (
 	"github.com/maybeenang/covercraft/internal/storage"
 	"github.com/maybeenang/covercraft/internal/templates"
 )
-
-var validPrefixPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 // Deps supplies external dependencies required by the CoverCraft MCP server.
 type Deps struct {
@@ -190,18 +187,35 @@ func NewMCPServer(deps Deps) *mcpserver.MCPServer {
 	return srv
 }
 
-// ServeStdio runs the MCP server over standard input and output streams.
-func ServeStdio(srv *mcpserver.MCPServer) error {
+// ServeStdio runs the MCP server over stdin and stdout until EOF or ctx cancellation.
+// When stdin or stdout is nil, os.Stdin and os.Stdout are used respectively.
+func ServeStdio(ctx context.Context, srv *mcpserver.MCPServer, stdin io.Reader, stdout io.Writer) error {
 	if srv == nil {
 		return errors.New("mcp server must not be nil")
 	}
-	return mcpserver.ServeStdio(srv)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if stdin == nil {
+		stdin = os.Stdin
+	}
+	if stdout == nil {
+		stdout = os.Stdout
+	}
+	err := mcpserver.NewStdioServer(srv).Listen(ctx, stdin, stdout)
+	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+		return nil
+	}
+	return err
 }
 
 // ServeHTTP starts a Streamable HTTP MCP server on addr and shuts down gracefully when ctx cancels.
 func ServeHTTP(ctx context.Context, srv *mcpserver.MCPServer, addr string) error {
 	if srv == nil {
 		return errors.New("mcp server must not be nil")
+	}
+	if strings.TrimSpace(addr) == "" {
+		return errors.New("listen address must not be empty")
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -418,33 +432,7 @@ func (s *mcpService) handleRenderCover(ctx context.Context, req mcp.CallToolRequ
 		Frame:      args.Frame,
 		Overlay:    args.Overlay,
 	}
-	cfg := scene
-	cfg.ApplyDefaults()
-	if err := cfg.Validate(); err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
-	}
-	width, height, err := schema.ResolveDimensions(cfg.Preset, cfg.Width, cfg.Height, cfg.Scale)
-	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
-	}
-
-	sources := collectReferencedSources(scene)
-	resolved := make(map[string]assets.ResolvedImage, len(sources))
-	loadOpts := s.assetLoadOptions()
-	for _, src := range sources {
-		img, err := assets.LoadSource(ctx, src, loadOpts)
-		if err != nil {
-			return mcp.NewToolResultError(fmt.Sprintf("load image source %q: %v", src, err)), nil
-		}
-		resolved[src] = img
-	}
-
-	svg, err := render.BuildSVG(scene, tmpl, resolved)
-	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
-	}
-
-	out, err := render.Render(ctx, svg, width, height, args.Format, args.Quality)
+	out, err := render.RenderScene(ctx, scene, tmpl, s.assetLoadOptions(), args.Format, args.Quality)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
@@ -456,14 +444,11 @@ func (s *mcpService) handleRenderCover(ctx context.Context, req mcp.CallToolRequ
 		} else {
 			outPath = cleaned
 		}
-		if err := writeFileWithDirs(outPath, out.Bytes); err != nil {
+		if err := storage.WriteFileAtomic(outPath, out.Bytes, 0o644); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("write render output %q: %v", outPath, err)), nil
 		}
 	} else {
-		prefix := "cover"
-		if validPrefixPattern.MatchString(tmpl.ID) && len(tmpl.ID) <= 64 {
-			prefix = tmpl.ID
-		}
+		prefix := storage.SanitizePrefix(tmpl.ID, "cover")
 		_, savedPath, saveErr := s.deps.Store.SaveRender(out.Bytes, out.Format, prefix)
 		if saveErr != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("save render output: %v", saveErr)), nil
@@ -502,73 +487,6 @@ func (s *mcpService) resolveAssetPath(id string) (string, error) {
 		return "", errors.New("asset store unavailable")
 	}
 	return s.deps.Store.ResolveAssetPath(id)
-}
-
-func collectReferencedSources(scene schema.SceneConfig) []string {
-	seen := make(map[string]struct{})
-	var sources []string
-	add := func(src string) {
-		if strings.TrimSpace(src) == "" {
-			return
-		}
-		if _, exists := seen[src]; exists {
-			return
-		}
-		seen[src] = struct{}{}
-		sources = append(sources, src)
-	}
-
-	for _, img := range scene.Images {
-		add(img)
-	}
-	if len(scene.Slots) > 0 {
-		keys := make([]string, 0, len(scene.Slots))
-		for k := range scene.Slots {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			add(scene.Slots[k].Source)
-		}
-	}
-	add(scene.Background.Image)
-	add(scene.Overlay.Logo)
-	return sources
-}
-
-func writeFileWithDirs(targetPath string, data []byte) error {
-	dir := filepath.Dir(targetPath)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".covercraft-tmp-*")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(0o644); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpPath, targetPath); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }
 
 func jsonToolResult(v any) *mcp.CallToolResult {

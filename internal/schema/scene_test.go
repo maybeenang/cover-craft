@@ -3,6 +3,7 @@ package schema
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"testing"
 )
 
@@ -360,5 +361,37 @@ func TestValidationAndImmutability(t *testing.T) {
 		if err := bt.Validate(); err == nil {
 			t.Errorf("expected validation error for template %q", bt.ID)
 		}
+	}
+}
+
+func TestCollectReferencedSources(t *testing.T) {
+	scene := SceneConfig{
+		TemplateID: "desktop_001",
+		Images:     []string{"  ", "asset://img1", "asset://img2", "asset://img1"},
+		Slots: map[string]SlotOverride{
+			"slot_2": {Source: "asset://slot2"},
+			"slot_1": {Source: "asset://slot1"},
+			"slot_3": {Source: "asset://img2"},
+			"slot_4": {Source: "   "},
+		},
+		Background: BackgroundConfig{Type: "image", Image: "asset://bg"},
+		Overlay:    OverlayConfig{Logo: "asset://logo"},
+	}
+
+	got := CollectReferencedSources(scene)
+	want := []string{
+		"asset://img1",
+		"asset://img2",
+		"asset://slot1",
+		"asset://slot2",
+		"asset://bg",
+		"asset://logo",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("CollectReferencedSources() = %v, want %v", got, want)
+	}
+
+	if empty := CollectReferencedSources(SceneConfig{TemplateID: "desktop_001"}); len(empty) != 0 {
+		t.Fatalf("expected empty sources for empty scene, got %v", empty)
 	}
 }

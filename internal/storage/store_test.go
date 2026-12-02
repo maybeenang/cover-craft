@@ -249,3 +249,38 @@ func TestStore_AssetAndPresetLifecycle(t *testing.T) {
 		t.Fatalf("expected os.ErrNotExist deleting already-deleted preset, got %v", err)
 	}
 }
+
+func TestWriteFileAtomicAndSanitizePrefix(t *testing.T) {
+	nested := filepath.Join(t.TempDir(), "a", "b", "out.txt")
+	if err := WriteFileAtomic(nested, []byte("first"), 0o644); err != nil {
+		t.Fatalf("WriteFileAtomic create failed: %v", err)
+	}
+	if err := WriteFileAtomic(nested, []byte("second"), 0o600); err != nil {
+		t.Fatalf("WriteFileAtomic overwrite failed: %v", err)
+	}
+	got, err := os.ReadFile(nested)
+	if err != nil {
+		t.Fatalf("ReadFile failed: %v", err)
+	}
+	if string(got) != "second" {
+		t.Fatalf("got %q, want %q", string(got), "second")
+	}
+
+	cases := []struct {
+		raw      string
+		fallback string
+		want     string
+	}{
+		{"desktop_001", "cover", "desktop_001"},
+		{"  mobile-002  ", "cover", "mobile-002"},
+		{"../evil", "fallback_1", "fallback_1"},
+		{strings.Repeat("a", 65), "cover", "cover"},
+		{"bad/id", "../bad", "cover"},
+		{"", "", "cover"},
+	}
+	for _, tc := range cases {
+		if got := SanitizePrefix(tc.raw, tc.fallback); got != tc.want {
+			t.Errorf("SanitizePrefix(%q, %q) = %q, want %q", tc.raw, tc.fallback, got, tc.want)
+		}
+	}
+}

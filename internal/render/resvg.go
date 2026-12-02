@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/maybeenang/covercraft/internal/assets"
 	"github.com/maybeenang/covercraft/internal/schema"
 )
 
@@ -118,6 +119,60 @@ func Render(ctx context.Context, svg string, width, height int, format string, q
 	default:
 		return RenderOutput{}, fmt.Errorf("unsupported output format %q", format)
 	}
+}
+
+// PrepareScene validates scene dimensions, loads referenced image/logo sources via loadOpts,
+// and builds the deterministic SVG scene composition for tmpl.
+func PrepareScene(
+	ctx context.Context,
+	scene schema.SceneConfig,
+	tmpl schema.Template,
+	loadOpts assets.LoadOptions,
+) (svg string, width int, height int, err error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cfg := scene
+	cfg.ApplyDefaults()
+	if err := cfg.Validate(); err != nil {
+		return "", 0, 0, err
+	}
+	width, height, err = schema.ResolveDimensions(cfg.Preset, cfg.Width, cfg.Height, cfg.Scale)
+	if err != nil {
+		return "", 0, 0, err
+	}
+
+	sources := schema.CollectReferencedSources(scene)
+	resolved := make(map[string]assets.ResolvedImage, len(sources))
+	for _, src := range sources {
+		img, err := assets.LoadSource(ctx, src, loadOpts)
+		if err != nil {
+			return "", 0, 0, fmt.Errorf("load image source %q: %w", src, err)
+		}
+		resolved[src] = img
+	}
+
+	svg, err = BuildSVG(scene, tmpl, resolved)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	return svg, width, height, nil
+}
+
+// RenderScene runs PrepareScene and encodes the resulting SVG into format at resolved dimensions.
+func RenderScene(
+	ctx context.Context,
+	scene schema.SceneConfig,
+	tmpl schema.Template,
+	loadOpts assets.LoadOptions,
+	format string,
+	quality int,
+) (RenderOutput, error) {
+	svg, width, height, err := PrepareScene(ctx, scene, tmpl, loadOpts)
+	if err != nil {
+		return RenderOutput{}, err
+	}
+	return Render(ctx, svg, width, height, format, quality)
 }
 
 func rasterizePNG(ctx context.Context, svg string, width, height int) ([]byte, error) {
