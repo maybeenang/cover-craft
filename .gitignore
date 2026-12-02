@@ -1,0 +1,10 @@
+.worktrees/
+.superpowers/
+data/
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+covercraft
+*.zip
+*.tmp
+.DS_Store
