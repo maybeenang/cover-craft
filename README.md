@@ -2,6 +2,8 @@
 
 A local-first, Docker-friendly studio, CLI, and MCP server for turning product screenshots and live webpages into Dribbble- and Behance-style UI/UX showcase covers.
 
+![CoverCraft Studio Cover](docs/assets/cover.png)
+
 ## Features
 
 - **96 Built-in Declarative Templates:** 44 desktop layouts and 52 mobile layouts (`1600x1200` base coordinates), plus support for custom JSON templates.
